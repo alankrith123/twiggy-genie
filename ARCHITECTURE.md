@@ -63,11 +63,22 @@ These rules are in the prompt, in `src/server/agent/prompt.ts`. Being wrong here
 | Two orders from one yes | A row lock on the cart, plus the unique confirmation id |
 | Another user's data | Carts, orders and chats are always looked up by the token's owner |
 
+## What the live model changed
+
+The first live chat failed. The model wrote `null` for a filter it did not need, and Groq refused the whole reply because the call did not fit the tool's schema. Genie now shows the model a looser copy of each schema, in `src/server/agent/tools.ts`: anything optional may also be null or text. The MCP server still checks every call against the real schema, so nothing gets less safe.
+
 ## Orders over time
 
 `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`. Each active order has one timer. The next step's time is also stored, so after a restart or a sleep the status is corrected when the order is read. A normal order takes about three minutes, so it can be watched in a demo.
 
 Delivery time is preparation plus travel, at 3 minutes a kilometre from the user's area.
+
+## On Vercel
+
+Vercel serves the built pages. Everything else is one function: `api/index.js` runs `src/server/vercel.ts`, the same app as `src/server/index.ts` without a port of its own. Vercel can put it to sleep or run several copies, so two things differ from one long-running server:
+
+- Timers stop while it sleeps. That is why the status is corrected when an order is read.
+- A live update can be missed if it happened in another copy. The page catches up when its connection restarts, or on a reload.
 
 ## How it is tested
 

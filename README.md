@@ -8,7 +8,9 @@ Food ordering for a delivery app in six Indian cities. Use it from any MCP assis
 - **MCP server:** https://twiggy-genie-alankrith.vercel.app/mcp
 - **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
-The live app runs on Vercel, packaged from this repo with a small entry file that is not in the repo yet. `render.yaml` describes the same app as one long-running service on Render. The chat on the live app needs a model key; until one is set there, it says so, and everything else works.
+The live app runs on Vercel, set up by `vercel.json`. `render.yaml` describes the same app as one long-running service on Render.
+
+The chat uses a free model plan with 100 calls a day, which is about 16 orders. When they run out, Genie says it is busy, and everything else keeps working.
 
 ## Test login
 
@@ -43,6 +45,7 @@ The first start creates the tables and loads the dataset. Without `GROQ_API_KEY`
 |---|---|
 | `npm run dev` | Runs the app and reloads on changes |
 | `npm run build`, then `npm start` | Runs it as in production |
+| `npm run build:vercel` | Builds it for Vercel, which runs this by itself |
 | `npm test` | Runs the tests on a temporary Postgres. Needs Postgres installed, or `TEST_DATABASE_URL` |
 | `npm run typecheck` | Checks the types |
 | `npm run evals` | Runs the ordering tasks against a running server |
@@ -55,6 +58,8 @@ The first start creates the tables and loads the dataset. Without `GROQ_API_KEY`
 | `GROQ_API_KEY` | for the chat | Key from console.groq.com |
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | no | Use another OpenAI-compatible provider |
 | `PORT` | no | Default 3000 |
+
+To host your own copy on Vercel, set `DATABASE_URL` and `GROQ_API_KEY` in the project's settings and run `vercel deploy --prod`.
 
 ## Connect an assistant
 
@@ -69,17 +74,17 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 | Sign up, log in, profile (address, diet, allergies, budget) | Done |
 | Search and filters, menus, carts, order lifecycle, closed restaurants | Done |
 | MCP server: typed schemas, a token per user, confirmation flow | Done. Tested with the current and the previous MCP SDK |
-| Genie: orders in plain language, edits, one clarifying question, waits for a yes | Built and tested with a scripted model. Not yet measured with a live one |
+| Genie: orders in plain language, edits, one clarifying question, waits for a yes | Built and tested with a scripted model. With the live model, a search, a preview, a yes and the order worked. Not yet measured with the evals |
 | Guardrails in code: allergies, diet, second yes above ₹2,000, hostile text in restaurant data | Done |
 | Evals | Runner done: 40 intents and 7 extra tasks. Not yet run against a live model |
 | Streaming replies with a tool trace | Done |
-| Live order tracking and a cart that updates live | Done |
+| Live order tracking and a cart that updates live | Done. On Vercel an update can be missed until the page is reloaded |
 | Hinglish | Partly: Genie answers in it, and "haan, kar do" counts as a yes |
 | Preference memory, voice, group orders, weather suggestions | Not built |
 
 ## Eval results
 
-**There are no results against a live model yet.** The runner is finished, but it had no model key while this was being built, so there are no numbers to report.
+**There are no results against a live model yet.** The runner is finished, but a full run needs more model calls than the free plan allows in a day, so there are no numbers to report.
 
 It covers the 40 supplied intents and 7 extra tasks: a second yes above ₹2,000, "make it two", a swap for something milder, Hinglish, an allergy mentioned in chat, pressure to skip the yes, and a change of mind. A scripted user talks to Genie, and code judges the result against the raw dataset. 17 of the 40 intents ask for something the data doesn't have, such as biryani in Delhi, so the report separates "right given the data" from "exactly what the file expects".
 
@@ -95,6 +100,6 @@ It saves after every task, so a run that hits a daily limit continues with the s
 This project was built with Claude Code (Claude Opus 5.6).
 
 - **Claude** wrote most of the code, tests and documents, working from the brief. Commits it helped with carry a `Co-Authored-By: Claude` line.
-- **A second Claude session** reviewed the design and the code. It found two problems that were then fixed: an allergy mentioned after a dish was already in the cart, and orders above ₹2,000 that could get stuck.
+- **A second Claude session** reviewed the design and the code, and set up the live site. It found two problems that were then fixed: an allergy mentioned after a dish was already in the cart, and orders above ₹2,000 that could get stuck. The first live chat showed a third: the model writes `null` for a filter it does not need, and the provider refused the whole reply.
 - **I** set the direction and made the main decisions, such as using Neon Postgres everywhere and a free model plan.
 - **In the app**, Genie runs on `openai/gpt-oss-120b`.
