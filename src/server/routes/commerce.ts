@@ -1,10 +1,21 @@
 import { Router } from 'express';
-import { AddToCartInput, MenuInput, PlaceOrderInput, PreviewInput, SearchInput } from '../../shared/schemas';
+import {
+  AddToCartInput,
+  MenuInput,
+  PlaceOrderInput,
+  PreviewInput,
+  SearchInput,
+  type UserEvent,
+} from '../../shared/schemas';
 import { authOf, requireUser } from '../http';
 import { addToCart, clearCart, viewCart } from '../services/cart';
 import { getMenu, search } from '../services/catalog';
 import type { Ctx } from '../services/context';
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from '../services/orders';
+import { watchUser } from '../services/watch';
+
+/** Vercel cuts a response off after five minutes. Ended before that, the page connects again by itself. */
+const STREAM_LASTS_MS = 4 * 60 * 1000;
 
 /** Restaurants, menus, the cart and orders. Every route acts only on the caller's own data. */
 export function commerceRoutes(ctx: Ctx): Router {
@@ -47,21 +58,29 @@ export function commerceRoutes(ctx: Ctx): Router {
   });
 
   /** Server-sent events: tells the page when its cart or an order changed, whoever changed it. */
-  router.get('/events', (req, res) => {
+  router.get('/events', async (_req, res) => {
+    const closed = new AbortController();
+    res.on('close', () => closed.abort());
+    // Starts watching before it answers: the page loads its cart as soon as it is connected.
+    const tell = (event: UserEvent) => res.write(`data: ${JSON.stringify(event)}\n\n`);
+    await watchUser(ctx, authOf(res).user.id, tell, closed.signal);
+    if (closed.signal.aborted) return;
+
     res.set({
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       // Asks proxies not to hold events back.
       'X-Accel-Buffering': 'no',
     });
-    res.write('retry: 3000\n\n');
-    const stop = ctx.bus.subscribe(authOf(res).user.id, (event) => {
-      res.write(`data: ${JSON.stringify(event)}\n\n`);
-    });
+    res.write('retry: 1000\n\n');
     const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
-    req.on('close', () => {
+    const goodbye = setTimeout(() => {
+      closed.abort();
+      res.end();
+    }, STREAM_LASTS_MS);
+    closed.signal.addEventListener('abort', () => {
       clearInterval(heartbeat);
-      stop();
+      clearTimeout(goodbye);
     });
   });
 

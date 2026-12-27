@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, lte } from 'drizzle-orm';
 import type { OrderStatus } from '../../shared/domain';
 import { orderEvents, orders, type OrderRow } from '../db/schema';
 import type { Ctx, Pace } from './context';
@@ -52,6 +52,15 @@ export async function advanceOrder(ctx: Ctx, orderId: string): Promise<OrderRow 
   }
 }
 
+/** Brings all of one user's orders up to date. */
+export async function advanceDueOrders(ctx: Ctx, userId: string): Promise<void> {
+  const due = await ctx.db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(eq(orders.userId, userId), lte(orders.nextStatusAt, ctx.now())));
+  for (const { id } of due) await advanceOrder(ctx, id);
+}
+
 /**
  * The order simulator. One timer per active order, and none when nothing is being delivered: polling
  * would keep a serverless database awake around the clock.
@@ -59,6 +68,7 @@ export async function advanceOrder(ctx: Ctx, orderId: string): Promise<OrderRow 
 export async function startSimulator(ctx: Ctx): Promise<{ stop(): void }> {
   const timers = new Map<string, NodeJS.Timeout>();
   const RETRY_MS = 5_000;
+  let stopped = false;
 
   const forget = (orderId: string) => {
     clearTimeout(timers.get(orderId));
@@ -66,6 +76,7 @@ export async function startSimulator(ctx: Ctx): Promise<{ stop(): void }> {
   };
   const wakeAt = (orderId: string, at: Date) => {
     forget(orderId);
+    if (stopped) return;
     const delay = Math.max(0, at.getTime() - ctx.now().getTime());
     timers.set(orderId, setTimeout(() => void step(orderId), delay));
   };
@@ -86,12 +97,16 @@ export async function startSimulator(ctx: Ctx): Promise<{ stop(): void }> {
     if (event.status === 'CANCELLED') forget(event.order_id);
   });
 
-  // Pick up orders that were on their way when the server last stopped.
+  // Pick up orders that were on their way when the server last stopped. The first visitor does not wait
+  // for this: an order is also brought up to date whenever it is read.
   const active = await ctx.db.select({ id: orders.id }).from(orders).where(isNotNull(orders.nextStatusAt));
-  for (const { id } of active) await step(id);
+  void (async () => {
+    for (const { id } of active) if (!stopped) await step(id);
+  })();
 
   return {
     stop() {
+      stopped = true;
       unsubscribe();
       for (const orderId of [...timers.keys()]) forget(orderId);
     },

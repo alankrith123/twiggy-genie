@@ -3,7 +3,10 @@ import type { UserEvent } from '../../shared/schemas';
 
 type Listener = (event: UserEvent, userId: string) => void;
 
-/** In-process publish and subscribe. Enough for one server; a second one would need Redis or similar. */
+/**
+ * Publish and subscribe inside this copy of the app. Other copies do not hear it, so nothing may depend
+ * on it alone: see watch.ts for how a page still learns of every change.
+ */
 export class EventBus {
   private readonly emitter = new EventEmitter().setMaxListeners(0);
 

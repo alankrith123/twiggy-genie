@@ -1,12 +1,13 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GenieMessage } from '../src/shared/chat';
 import { isClearYes, pendingConfirmation } from '../src/shared/consent';
 import type { CartView, OrderView, PreviewView } from '../src/shared/schemas';
 import { Message } from '../src/web/components/Message';
 import { YES, YES_AGAIN } from '../src/web/components/PreviewCard';
 import { RichText } from '../src/web/format';
+import { whileInUse } from '../src/web/whileInUse';
 
 const cart: CartView = {
   restaurant: { restaurant_id: 'R001', name: 'Chaat Hub 1' },
@@ -153,5 +154,44 @@ describe('text from Genie', () => {
     const out = html('**<img src=x onerror=alert(1)>** [click](javascript:alert(1))');
     expect(out).not.toMatch(/<(?:img|a)\b/);
     expect(out).toContain('&lt;img');
+  });
+});
+
+describe('the live connection', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('is open only while someone is using the page, so an old tab does not use up the free hours', () => {
+    vi.useFakeTimers();
+    const page = Object.assign(new EventTarget(), { hidden: false });
+    vi.stubGlobal('document', page);
+    const log: string[] = [];
+    const leave = whileInUse(
+      () => log.push('open'),
+      () => log.push('close'),
+    );
+    const hide = (hidden: boolean) => {
+      page.hidden = hidden;
+      page.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    hide(true);
+    hide(false);
+    expect(log).toEqual(['open', 'close', 'open']);
+
+    vi.advanceTimersByTime(9 * 60_000);
+    page.dispatchEvent(new Event('keydown'));
+    vi.advanceTimersByTime(9 * 60_000);
+    expect(log).toHaveLength(3);
+    vi.advanceTimersByTime(60_000);
+    expect(log.at(-1)).toBe('close');
+    page.dispatchEvent(new Event('pointerdown'));
+    expect(log.at(-1)).toBe('open');
+
+    leave();
+    page.dispatchEvent(new Event('keydown'));
+    expect(log).toEqual(['open', 'close', 'open', 'close', 'open', 'close']);
   });
 });

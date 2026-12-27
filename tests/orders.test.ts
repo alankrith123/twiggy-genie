@@ -324,6 +324,13 @@ describe('order lifecycle', () => {
     expect(minutes).toBeLessThan(5);
   });
 
+  it('is up to date in a list too, when nothing moved it on in the meantime', async () => {
+    const user = await userWithCart();
+    await place(user, (await preview(user)).confirmation_id);
+    world.wait(world.ctx.pace.acceptMs);
+    expect((await listOrders(world.ctx, user)).map((order) => order.status)).toEqual(['ACCEPTED']);
+  });
+
   it('can be cancelled until cooking starts', async () => {
     const user = await userWithCart();
     const first = await place(user, (await preview(user)).confirmation_id);

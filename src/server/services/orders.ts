@@ -26,7 +26,7 @@ import {
 import { RuleError, type Ctx } from './context';
 import { assertAllowed } from './guardrails';
 import { fullAddress } from './users';
-import { advanceOrder, nextStepAt } from './lifecycle';
+import { advanceDueOrders, advanceOrder, nextStepAt } from './lifecycle';
 
 /**
  * Confirmation lives here, in code, because a model can be talked out of asking. An order needs an
@@ -185,6 +185,7 @@ export async function cancelOrder(ctx: Ctx, user: User, rawId: string): Promise<
 }
 
 export async function listOrders(ctx: Ctx, user: User, limit = 10): Promise<OrderView[]> {
+  await advanceDueOrders(ctx, user.id);
   return loadOrders(ctx.db, eq(orders.userId, user.id), limit);
 }
 

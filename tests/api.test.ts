@@ -1,7 +1,11 @@
 import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/server/app';
 import { tokens, users } from '../src/server/db/schema';
 import { securityHeaders } from '../src/server/http';
+import { EventBus } from '../src/server/services/events';
 import { startServer, type TestServer } from './helpers/server';
 
 let api: TestServer;
@@ -26,6 +30,23 @@ async function signUp(email: string) {
   const reply = await api.call('POST', '/api/auth/signup', { body: person(email) });
   expect(reply.status).toBe(200);
   return { Cookie: cookieOf(reply) };
+}
+
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+/** An open page: collects what the server pushes to it. */
+async function listen(headers: Record<string, string>) {
+  const stop = new AbortController();
+  const stream = await fetch(`${api.url}/api/events`, { headers, signal: stop.signal });
+  expect(stream.headers.get('content-type')).toContain('text/event-stream');
+  let received = '';
+  void (async () => {
+    for await (const chunk of stream.body!) received += Buffer.from(chunk).toString();
+  })().catch(() => {});
+  return {
+    heard: () => (received.match(/^data: .*$/gm) ?? []).map((line) => JSON.parse(line.slice(6))),
+    close: () => stop.abort(),
+  };
 }
 
 describe('POST /api/eval/token', () => {
@@ -213,21 +234,50 @@ describe('ordering over REST', () => {
 
   it('pushes cart and order changes to that user only', async () => {
     const [mine, theirs] = [await api.evalToken(), await api.evalToken()];
-    const stop = new AbortController();
-    const stream = await fetch(`${api.url}/api/events`, {
-      headers: { Authorization: `Bearer ${mine}` },
-      signal: stop.signal,
-    });
-    expect(stream.headers.get('content-type')).toContain('text/event-stream');
-    let received = '';
-    void (async () => {
-      for await (const chunk of stream.body!) received += Buffer.from(chunk).toString();
-    })().catch(() => {});
-
+    const page = await listen(bearer(mine));
     await api.call('POST', '/api/cart/items', { token: theirs, body: { dish_id: 'D0001' } });
     await api.call('POST', '/api/cart/items', { token: mine, body: { dish_id: 'D0001' } });
-    await expect.poll(() => received.match(/^data: .*$/gm)).toEqual(['data: {"type":"cart"}']);
-    stop.abort();
+    await expect.poll(page.heard).toEqual([{ type: 'cart' }]);
+    page.close();
+  });
+
+  it('tells the page to load the cart again when the profile changes, because the warnings may differ', async () => {
+    const session = await signUp('listener@example.com');
+    const page = await listen(session);
+    const { name: _name, email: _email, password: _password, ...profile } = person('listener@example.com');
+    await api.call('PUT', '/api/me', { headers: session, body: { ...profile, diet: 'jain' } });
+    await expect.poll(page.heard).toEqual([{ type: 'cart' }]);
+    page.close();
+  });
+
+  it('pushes what happened in another copy of the app, as on Vercel, and moves orders on without a simulator', async () => {
+    const copy = createApp({ ctx: { ...api.world.ctx, bus: new EventBus() } }).listen(0, '127.0.0.1');
+    await once(copy, 'listening');
+    const token = await api.evalToken();
+    const there = async (path: string, body: object) => {
+      const response = await fetch(`http://127.0.0.1:${(copy.address() as AddressInfo).port}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...bearer(token) },
+        body: JSON.stringify(body),
+      });
+      return response.json() as Promise<any>;
+    };
+    const page = await listen(bearer(token));
+    const last = () => page.heard().at(-1);
+
+    await there('/api/cart/items', { dish_id: 'D0001' });
+    await expect.poll(page.heard, { timeout: 5000 }).toEqual([{ type: 'cart' }]);
+
+    api.world.wait(1);
+    const { confirmation_id } = await there('/api/orders/preview', {});
+    const { order_id } = await there('/api/orders', { confirmation_id });
+    await expect.poll(last, { timeout: 5000 }).toEqual({ type: 'order', order_id, status: 'PLACED' });
+
+    api.world.wait(15_000);
+    await expect.poll(last, { timeout: 5000 }).toEqual({ type: 'order', order_id, status: 'ACCEPTED' });
+    page.close();
+    copy.closeAllConnections();
+    copy.close();
   });
 });
 
