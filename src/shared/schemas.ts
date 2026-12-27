@@ -1,0 +1,268 @@
+import { z } from 'zod';
+import { CUISINES, DIETS, MAX_QUANTITY, ORDER_STATUSES, VEG_TYPES, parseDiet, words } from './domain';
+
+/**
+ * One set of schemas for the REST API, the MCP tools and the web app.
+ * Descriptions are written for models: they are the only manual an outside assistant gets.
+ */
+
+// ---------------------------------------------------------------- what comes back
+
+export const DishView = z.object({
+  dish_id: z.string(),
+  name: z.string(),
+  price: z.number().int().describe('Rupees for one'),
+  veg_type: z.enum(VEG_TYPES),
+  jain_friendly: z.boolean(),
+  spice_level: z.number().int().describe('0 none, 1 mild, 3 spicy, 5 very hot'),
+  allergens: z.array(z.string()),
+  rating: z.number(),
+  eta_minutes: z.number().int().describe('Preparation plus travel to this user'),
+});
+export type DishView = z.infer<typeof DishView>;
+
+export const RestaurantView = z.object({
+  restaurant_id: z.string(),
+  name: z.string(),
+  city: z.string(),
+  cuisine: z.string(),
+  rating: z.number(),
+  is_open: z.boolean().describe('false: cannot take orders now'),
+  open_hours: z.string(),
+  distance_km: z.number(),
+});
+export type RestaurantView = z.infer<typeof RestaurantView>;
+
+export const SearchResult = z.object({
+  summary: z.string().describe('What was found, or why nothing was'),
+  filters: z.record(z.string(), z.unknown()).describe('Everything applied, including the profile'),
+  match_count: z.number().int(),
+  restaurants: z.array(
+    RestaurantView.extend({ match_count: z.number().int(), dishes: z.array(DishView) }),
+  ),
+  blocked: z
+    .array(z.object({ reason: z.string(), dish_count: z.number().int(), examples: z.array(z.string()) }))
+    .describe('Dishes that fit the words but are not safe or not allowed for this user'),
+  alternatives: z
+    .array(
+      DishView.extend({
+        restaurant_id: z.string(),
+        restaurant_name: z.string(),
+        differs: z.array(z.string()).describe('How it misses the request. Tell the user.'),
+      }),
+    )
+    .describe('Only when nothing matched: safe dishes that come closest'),
+  did_you_mean: z.array(RestaurantView).describe('Restaurants with a similar name. Ask the user which.'),
+});
+export type SearchResult = z.infer<typeof SearchResult>;
+
+export const MenuView = z.object({
+  restaurant: RestaurantView,
+  note: z.string().optional(),
+  dishes: z.array(DishView).describe('Dishes this user can order'),
+  blocked_dishes: z
+    .array(z.object({ dish_id: z.string(), name: z.string(), reason: z.string() }))
+    .describe('On the menu, but against this user\'s diet or allergies. Cannot be added.'),
+});
+export type MenuView = z.infer<typeof MenuView>;
+
+export const CartLine = z.object({
+  dish_id: z.string(),
+  name: z.string(),
+  quantity: z.number().int(),
+  unit_price: z.number().int(),
+  line_total: z.number().int(),
+  veg_type: z.enum(VEG_TYPES),
+  spice_level: z.number().int(),
+  allergens: z.array(z.string()),
+});
+export type CartLine = z.infer<typeof CartLine>;
+
+export const CartView = z.object({
+  restaurant: z.object({ restaurant_id: z.string(), name: z.string() }).nullable(),
+  items: z.array(CartLine),
+  total: z.number().int().describe('Rupees'),
+  eta_minutes: z.number().int().nullable(),
+  avoiding: z.array(z.string()).describe('Allergens avoided: the profile plus any given for this order'),
+  diet: z.enum(DIETS).describe('Diet applied to this order'),
+  warnings: z.array(z.string()).describe('Tell the user about each of these'),
+});
+export type CartView = z.infer<typeof CartView>;
+
+export const PreviewView = CartView.extend({
+  confirmation_id: z.string(),
+  expires_at: z.string().describe('The confirmation id stops working then'),
+  address: z.string(),
+  needs_second_confirmation: z
+    .boolean()
+    .describe('true above ₹2,000: place_order will ask for a second yes'),
+  next_step: z.string(),
+});
+export type PreviewView = z.infer<typeof PreviewView>;
+
+export const OrderView = z.object({
+  order_id: z.string(),
+  status: z.enum(ORDER_STATUSES),
+  restaurant: z.object({ restaurant_id: z.string(), name: z.string() }),
+  items: z.array(CartLine.pick({ dish_id: true, name: true, quantity: true, unit_price: true })),
+  total: z.number().int(),
+  address: z.string(),
+  eta_minutes: z.number().int().describe('Estimate given when the order was placed'),
+  placed_at: z.string(),
+  timeline: z.array(z.object({ status: z.enum(ORDER_STATUSES), at: z.string() })),
+  can_cancel: z.boolean(),
+});
+export type OrderView = z.infer<typeof OrderView>;
+
+// ---------------------------------------------------------------- what goes in
+
+/**
+ * Models and other people's clients are loose with input: null for "not given", "300" for 300,
+ * restaurantId for restaurant_id. Tidy that here, so a harmless slip does not fail an order.
+ * The published JSON Schema stays strict.
+ */
+function lenient<T extends z.ZodRawShape>(
+  shape: T,
+  tidy: (input: Record<string, unknown>) => void = () => {},
+) {
+  return z.preprocess((raw) => {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw ?? {};
+    const input: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (value === null || value === undefined || value === '') continue;
+      const name = key.replace(/([a-z0-9])([A-Z]+)/g, '$1_$2').toLowerCase();
+      input[name] = value === 'true' ? true : value === 'false' ? false : value;
+    }
+    tidy(input);
+    return input;
+  }, z.object(shape));
+}
+
+function rename(input: Record<string, unknown>, from: string, to: string) {
+  if (input[to] === undefined && input[from] !== undefined) input[to] = input[from];
+}
+
+function tidyLimits(input: Record<string, unknown>) {
+  if (typeof input.exclude_allergens === 'string') input.exclude_allergens = [input.exclude_allergens];
+  if (typeof input.diet === 'string') input.diet = parseDiet(input.diet) ?? input.diet;
+}
+
+const spice = () => z.coerce.number().int().min(0).max(5).optional();
+
+const limits = {
+  exclude_allergens: z
+    .array(z.string().max(40))
+    .max(20)
+    .optional()
+    .describe('Allergies the user mentioned in this chat, e.g. ["peanut"]. Profile allergies always apply. Not for dislikes.'),
+  diet: z
+    .enum(DIETS)
+    .optional()
+    .describe('Only if the user asks for something stricter than their profile. The profile always applies.'),
+};
+
+const dishFilters = {
+  query: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .describe(
+      'Dish, cuisine or restaurant words only, e.g. "paneer biryani" or "Dosa Junction 7". ' +
+        'Leave out moods, spice, price and time: those have their own fields.',
+    ),
+  max_price: z.coerce
+    .number()
+    .positive()
+    .optional()
+    .describe("Most to pay for one dish, in rupees. Search uses the user's budget when this is left out."),
+  min_spice: spice().describe('3 for "spicy", 4 for "very spicy"'),
+  max_spice: spice().describe('1 for "mild". For "less spicy", one below the current dish'),
+};
+
+export const SearchInput = lenient(
+  {
+    ...dishFilters,
+    cuisine: z.enum(CUISINES).optional().describe('Only when the user names a cuisine'),
+    ...limits,
+    max_eta_minutes: z.coerce.number().positive().optional().describe('Latest arrival, in minutes from now'),
+    min_rating: z.coerce.number().min(0).max(5).optional().describe('Lowest restaurant rating'),
+    sort: z.enum(['rating', 'price', 'fastest']).optional().describe('Default: rating'),
+    limit: z.coerce.number().int().min(1).max(10).optional().describe('Restaurants to return, default 5'),
+  },
+  (input) => {
+    tidyLimits(input);
+    if (input.veg === true || input.veg_only === true) input.diet ??= 'veg';
+    if (typeof input.cuisine === 'string') {
+      const asked = words(input.cuisine);
+      const known = CUISINES.find((name) => words(name) === asked);
+      // "Italian" is not on the list, but "no Italian here" beats a validation error.
+      if (!known) input.query = [input.query, asked].filter(Boolean).join(' ');
+      input.cuisine = known;
+    }
+  },
+);
+export type SearchInput = z.infer<typeof SearchInput>;
+
+export const MenuInput = lenient(
+  { restaurant_id: z.string().trim().describe('From search_restaurants, e.g. R001'), ...dishFilters },
+  (input) => rename(input, 'id', 'restaurant_id'),
+);
+export type MenuInput = z.infer<typeof MenuInput>;
+
+export const AddToCartInput = lenient(
+  {
+    dish_id: z.string().trim().describe('From search_restaurants or get_menu, e.g. D0001'),
+    quantity: z.coerce.number().int().min(0).max(MAX_QUANTITY).default(1),
+    mode: z
+      .enum(['add', 'set'])
+      .default('add')
+      .describe(
+        '"add" adds to what is already there. "set" makes the quantity exactly this: ' +
+          'use it for "make it two". quantity 0 removes the dish.',
+      ),
+    start_new_cart: z
+      .boolean()
+      .default(false)
+      .describe('Empties the cart first. Only after the user agrees to give up what is in it.'),
+    ...limits,
+  },
+  (input) => {
+    tidyLimits(input);
+    rename(input, 'id', 'dish_id');
+    rename(input, 'qty', 'quantity');
+  },
+);
+export type AddToCartInput = z.infer<typeof AddToCartInput>;
+
+export const PreviewInput = lenient({
+  max_total: z.coerce
+    .number()
+    .positive()
+    .optional()
+    .describe('The most the user said they would pay for this order, e.g. 300 for "under 300"'),
+});
+export type PreviewInput = z.infer<typeof PreviewInput>;
+
+export const PlaceOrderInput = lenient(
+  {
+    confirmation_id: z
+      .string()
+      .trim()
+      .describe('From preview_order, after the user said yes to that preview'),
+  },
+  (input) => rename(input, 'id', 'confirmation_id'),
+);
+export type PlaceOrderInput = z.infer<typeof PlaceOrderInput>;
+
+export const TrackOrderInput = lenient(
+  { order_id: z.string().trim().optional().describe("Leave out for the user's latest order") },
+  (input) => rename(input, 'id', 'order_id'),
+);
+export type TrackOrderInput = z.infer<typeof TrackOrderInput>;
+
+export const CancelOrderInput = lenient(
+  { order_id: z.string().trim().describe('From place_order or track_order') },
+  (input) => rename(input, 'id', 'order_id'),
+);
+export type CancelOrderInput = z.infer<typeof CancelOrderInput>;
