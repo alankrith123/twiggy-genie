@@ -10,7 +10,7 @@ export interface Reply {
 }
 
 /** The whole app on a free port, with a small HTTP client. */
-export async function startServer(options: Omit<AppOptions, 'ctx'> = {}) {
+export async function startServer(options: Partial<Omit<AppOptions, 'ctx'>> = {}) {
   const world = await createWorld();
   const server = await new Promise<Server>((resolve) => {
     const listening = createApp({ ctx: world.ctx, ...options }).listen(0, '127.0.0.1', () => resolve(listening));

@@ -370,3 +370,12 @@ export const EvalTokenInput = lenient(
   },
 );
 export type EvalTokenInput = z.infer<typeof EvalTokenInput>;
+
+// ---------------------------------------------------------------- chat
+
+export const ChatInput = z.object({
+  /** Chosen by the client when it starts a conversation. */
+  chat_id: z.uuid(),
+  text: z.string().trim().min(1).max(1000),
+});
+export type ChatInput = z.infer<typeof ChatInput>;

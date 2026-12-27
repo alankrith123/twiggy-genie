@@ -1,3 +1,4 @@
+import { modelFactory } from './agent/model';
 import { createApp } from './app';
 import { openDb } from './db/client';
 import { seedCatalogue } from './db/seed';
@@ -14,7 +15,9 @@ const ctx: Ctx = { db: database.db, bus: new EventBus(), now: () => new Date(), 
 await deleteOldEvalUsers(ctx);
 const simulator = await startSimulator(ctx);
 
-const app = createApp({ ctx, production: isProduction });
+const models = modelFactory(env);
+if (!models) console.warn('No model key is set, so the chat is off. Put GROQ_API_KEY in .env to turn it on.');
+const app = createApp({ ctx, models, production: isProduction });
 const server = app.listen(env.PORT, () => {
   console.log(`Twiggy Genie is running at http://localhost:${env.PORT}`);
 });

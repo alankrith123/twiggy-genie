@@ -69,12 +69,17 @@ export function findConflict(dish: DishFacts, limits: Limits): Conflict | null {
   return null;
 }
 
-export function assertAllowed(dish: DishFacts, limits: Limits): void {
+/** Pass the profile's own limits too, to say when it is only this order's extra limit that is in the way. */
+export function assertAllowed(dish: DishFacts, limits: Limits, profile?: Limits): void {
   const conflict = findConflict(dish, limits);
   if (!conflict) return;
+  const onlyThisOrder = profile !== undefined && findConflict(dish, profile) === null;
   throw new RuleError(
     conflict.code,
-    `${dish.name} ${conflict.reason}, so it cannot be ordered. Offer a different dish.`,
+    `${dish.name} ${conflict.reason}, so it cannot be ordered. Offer a different dish.` +
+      (onlyThisOrder
+        ? ' The user set that limit for this order. It ends when the order is placed or they clear the cart.'
+        : ''),
   );
 }
 

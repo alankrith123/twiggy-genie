@@ -50,7 +50,7 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Pr
       if (inCart === 0) throw new RuleError('NOT_IN_CART', `${dish.name} is not in the cart.`);
       await removeItems(tx, user.id, [dish.id]);
     } else {
-      assertAllowed(dish, limits);
+      assertAllowed(dish, limits, limitsFor(user));
       assertCanDeliver(restaurant, user);
 
       const others = cart.lines.filter((line) => line.dish.restaurantId !== restaurant.id);
