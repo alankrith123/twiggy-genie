@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { tokens, users } from '../src/server/db/schema';
+import { securityHeaders } from '../src/server/http';
 import { startServer, type TestServer } from './helpers/server';
 
 let api: TestServer;
@@ -234,4 +236,14 @@ it('answers health checks without the database, and unknown paths with JSON', as
   const missing = await api.call('GET', '/api/nothing');
   expect(missing).toMatchObject({ status: 404, body: { error: 'NOT_FOUND' } });
   expect(missing.headers.get('x-powered-by')).toBeNull();
+});
+
+it('gives the pages Vercel serves the same headers as our own server', async () => {
+  const ours: Record<string, string> = {};
+  const res = { set: (more: Record<string, string>) => Object.assign(ours, more) };
+  securityHeaders(true)({} as never, res as never, () => {});
+
+  const { headers } = JSON.parse(await readFile('vercel.json', 'utf8')) as any;
+  const theirs = Object.fromEntries(headers[0].headers.map((h: any) => [h.key, h.value]));
+  expect(theirs).toEqual(ours);
 });

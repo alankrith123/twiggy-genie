@@ -7,3 +7,4 @@ dist/
 coverage/
 evals/results/tmp/
 .neon
+.vercel
