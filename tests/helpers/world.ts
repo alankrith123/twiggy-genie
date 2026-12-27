@@ -66,7 +66,8 @@ export async function createWorld() {
           budget: 500,
           ...profile,
           city,
-          address: `${area.name}, ${city}`,
+          area: area.name,
+          address: '',
           lat: area.lat,
           lng: area.lng,
         })

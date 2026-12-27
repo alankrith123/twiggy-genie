@@ -1,5 +1,18 @@
 import { z } from 'zod';
-import { CUISINES, DIETS, MAX_QUANTITY, ORDER_STATUSES, VEG_TYPES, parseDiet, words } from './domain';
+import { findArea } from './areas';
+import {
+  CITIES,
+  CUISINES,
+  DEFAULT_BUDGET,
+  DIETS,
+  MAX_QUANTITY,
+  ORDER_STATUSES,
+  VEG_TYPES,
+  parseAllergens,
+  parseCity,
+  parseDiet,
+  words,
+} from './domain';
 
 /**
  * One set of schemas for the REST API, the MCP tools and the web app.
@@ -266,3 +279,89 @@ export const CancelOrderInput = lenient(
   (input) => rename(input, 'id', 'order_id'),
 );
 export type CancelOrderInput = z.infer<typeof CancelOrderInput>;
+
+// ---------------------------------------------------------------- people
+
+const profileFields = {
+  diet: z.enum(DIETS),
+  allergens: z.array(z.string().max(40)).max(20).transform(parseAllergens),
+  budget: z.coerce.number().int().min(50).max(100_000),
+  city: z.enum(CITIES),
+  area: z.string(),
+  address: z.string().trim().max(200),
+};
+
+const areaIsInCity = (profile: { city: (typeof CITIES)[number]; area: string }) =>
+  findArea(profile.city, profile.area) !== undefined;
+const AREA_ERROR = { path: ['area'], message: 'Pick an area in that city.' };
+
+export const ProfileInput = z.object(profileFields).refine(areaIsInCity, AREA_ERROR);
+export type ProfileInput = z.infer<typeof ProfileInput>;
+
+const Email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ message: 'Enter a valid email address.' }).max(254));
+
+export const SignUpInput = z
+  .object({
+    name: z.string().trim().min(1, 'Enter your name.').max(60),
+    email: Email,
+    password: z.string().min(8, 'Use at least 8 characters.').max(200),
+    ...profileFields,
+  })
+  .refine(areaIsInCity, AREA_ERROR);
+export type SignUpInput = z.infer<typeof SignUpInput>;
+
+export const LogInInput = z.object({ email: Email, password: z.string().min(1).max(200) });
+export type LogInInput = z.infer<typeof LogInInput>;
+
+export const ProfileView = z.object({
+  name: z.string(),
+  email: z.string().nullable(),
+  diet: z.enum(DIETS),
+  allergens: z.array(z.string()),
+  budget: z.number().int(),
+  city: z.enum(CITIES),
+  area: z.string(),
+  address: z.string(),
+});
+export type ProfileView = z.infer<typeof ProfileView>;
+
+export const TokenView = z.object({
+  id: z.string(),
+  label: z.string(),
+  created_at: z.string(),
+  expires_at: z.string(),
+});
+export type TokenView = z.infer<typeof TokenView>;
+
+export const NewTokenInput = z.object({ label: z.string().trim().min(1).max(60) });
+
+/** POST /api/eval/token. The contract's words, plus the ones people are likely to send instead. */
+export const EvalTokenInput = lenient(
+  {
+    diet: z.string().transform((raw, check) => {
+      const diet = parseDiet(raw);
+      if (diet) return diet;
+      check.addIssue({ code: 'custom', message: `Use one of: ${DIETS.join(', ')}.` });
+      return z.NEVER;
+    }),
+    allergens: z.array(z.string().max(40)).max(20).default([]).transform(parseAllergens),
+    city: z
+      .string()
+      .default('Bengaluru')
+      .transform((raw, check) => {
+        const city = parseCity(raw);
+        if (city) return city;
+        check.addIssue({ code: 'custom', message: `Use one of: ${CITIES.join(', ')}.` });
+        return z.NEVER;
+      }),
+    budget: z.coerce.number().min(1).max(1_000_000).default(DEFAULT_BUDGET).transform(Math.round),
+  },
+  (input) => {
+    if (typeof input.allergens === 'string') input.allergens = [input.allergens];
+  },
+);
+export type EvalTokenInput = z.infer<typeof EvalTokenInput>;

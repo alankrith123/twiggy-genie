@@ -1,0 +1,69 @@
+import { Router } from 'express';
+import { AddToCartInput, MenuInput, PlaceOrderInput, PreviewInput, SearchInput } from '../../shared/schemas';
+import { authOf, requireUser } from '../http';
+import { addToCart, clearCart, viewCart } from '../services/cart';
+import { getMenu, search } from '../services/catalog';
+import type { Ctx } from '../services/context';
+import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from '../services/orders';
+
+/** Restaurants, menus, the cart and orders. Every route acts only on the caller's own data. */
+export function commerceRoutes(ctx: Ctx): Router {
+  const router = Router();
+  router.use(['/restaurants', '/cart', '/orders', '/events'], requireUser(ctx));
+
+  router.get('/restaurants', async (req, res) => {
+    res.json(await search(ctx, authOf(res).user, SearchInput.parse(req.query)));
+  });
+  router.get('/restaurants/:id', async (req, res) => {
+    const input = MenuInput.parse({ ...req.query, restaurant_id: req.params.id });
+    res.json(await getMenu(ctx, authOf(res).user, input));
+  });
+
+  router.get('/cart', async (_req, res) => {
+    res.json(await viewCart(ctx, authOf(res).user));
+  });
+  router.post('/cart/items', async (req, res) => {
+    res.json(await addToCart(ctx, authOf(res).user, AddToCartInput.parse(req.body)));
+  });
+  router.delete('/cart', async (_req, res) => {
+    res.json(await clearCart(ctx, authOf(res).user));
+  });
+
+  router.post('/orders/preview', async (req, res) => {
+    res.json(await previewOrder(ctx, authOf(res).user, PreviewInput.parse(req.body)));
+  });
+  router.post('/orders', async (req, res) => {
+    const { confirmation_id } = PlaceOrderInput.parse(req.body);
+    res.json(await placeOrder(ctx, authOf(res).user, confirmation_id));
+  });
+  router.get('/orders', async (_req, res) => {
+    res.json(await listOrders(ctx, authOf(res).user));
+  });
+  router.get('/orders/:id', async (req, res) => {
+    res.json(await trackOrder(ctx, authOf(res).user, req.params.id));
+  });
+  router.post('/orders/:id/cancel', async (req, res) => {
+    res.json(await cancelOrder(ctx, authOf(res).user, req.params.id));
+  });
+
+  /** Server-sent events: tells the page when its cart or an order changed, whoever changed it. */
+  router.get('/events', (req, res) => {
+    res.set({
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      // Asks proxies not to hold events back.
+      'X-Accel-Buffering': 'no',
+    });
+    res.write('retry: 3000\n\n');
+    const stop = ctx.bus.subscribe(authOf(res).user.id, (event) => {
+      res.write(`data: ${JSON.stringify(event)}\n\n`);
+    });
+    const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      stop();
+    });
+  });
+
+  return router;
+}

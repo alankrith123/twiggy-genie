@@ -1,0 +1,31 @@
+import express, { type Express, type RequestHandler } from 'express';
+import { handleErrors, notFound, securityHeaders } from './http';
+import { accountRoutes } from './routes/account';
+import { commerceRoutes } from './routes/commerce';
+import type { Ctx } from './services/context';
+
+export interface AppOptions {
+  ctx: Ctx;
+  production?: boolean;
+  /** Serves the web app. Left out in tests. */
+  web?: RequestHandler;
+}
+
+export function createApp({ ctx, production = false, web }: AppOptions): Express {
+  const app = express();
+  app.disable('x-powered-by');
+  // One proxy, the host's, sits in front in production. Needed for the caller's real address.
+  if (production) app.set('trust proxy', 1);
+  app.use(securityHeaders(production));
+
+  // Health checks run every few seconds, so this must not wake the database.
+  app.get('/healthz', (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  app.use(express.json({ limit: '256kb' }));
+  app.use('/api', accountRoutes(ctx, { secureCookies: production }), commerceRoutes(ctx), notFound);
+  if (web) app.use(web);
+  app.use(handleErrors);
+  return app;
+}

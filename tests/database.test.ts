@@ -115,7 +115,8 @@ async function insertUser() {
       allergens: [],
       budget: 500,
       city: 'Bengaluru',
-      address: 'MG Road',
+      area: 'MG Road',
+      address: '',
       lat: 12.97,
       lng: 77.59,
     })

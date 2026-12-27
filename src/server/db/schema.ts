@@ -51,6 +51,9 @@ export const users = pgTable(
     allergens: text('allergens').array().notNull(),
     budget: integer('budget').notNull(),
     city: text('city', { enum: CITIES }).notNull(),
+    /** One of AREAS, which is where lat and lng come from. */
+    area: text('area').notNull(),
+    /** Flat, building and street. May be empty. */
     address: text('address').notNull(),
     lat: doublePrecision('lat').notNull(),
     lng: doublePrecision('lng').notNull(),

@@ -24,6 +24,7 @@ import {
 } from './cart';
 import { RuleError, type Ctx } from './context';
 import { assertAllowed } from './guardrails';
+import { fullAddress } from './users';
 import { advanceOrder, nextStepAt } from './lifecycle';
 
 /**
@@ -60,7 +61,7 @@ export async function previewOrder(ctx: Ctx, user: User, input: PreviewInput): P
   return {
     ...draft.view,
     ...confirmation,
-    address: user.address,
+    address: fullAddress(user),
     needs_second_confirmation: askTwice,
     next_step:
       'Nothing is ordered yet. Show the user the dishes, total, address and time, then stop and wait. ' +
@@ -98,7 +99,7 @@ export async function placeOrder(ctx: Ctx, user: User, confirmationId: string): 
       confirmationId: confirmation.id,
       status: 'PLACED',
       total: draft.view.total,
-      address: user.address,
+      address: fullAddress(user),
       ...times,
       placedAt: now,
       nextStatusAt: nextStepAt('PLACED', now, times, ctx.pace),
@@ -198,7 +199,7 @@ async function draftOrder(db: Db, user: User, now: Date): Promise<Draft> {
 
   const contents = cart.lines.map(({ dish, quantity }) => [dish.id, quantity, dish.price]).sort();
   const hash = createHash('sha256')
-    .update(JSON.stringify([contents, user.address, user.lat, user.lng]))
+    .update(JSON.stringify([contents, fullAddress(user), user.lat, user.lng]))
     .digest('hex');
   return { cart, restaurant, view: toCartView(user, cart), hash };
 }
