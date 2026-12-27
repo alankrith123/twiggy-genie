@@ -4,9 +4,11 @@ Food ordering for a delivery app in six Indian cities. Use it from any MCP assis
 
 > "something spicy under ₹300 in 30 minutes, no peanuts, I'm vegetarian"
 
-- **Live app:** not deployed yet. The link goes here
-- **MCP server:** `/mcp` on the same address
+- **Live app:** https://twiggy-genie-alankrith.vercel.app
+- **MCP server:** https://twiggy-genie-alankrith.vercel.app/mcp
 - **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
+
+The live app runs on Vercel, packaged from this repo with a small entry file that is not in the repo yet. `render.yaml` describes the same app as one long-running service on Render. The chat on the live app needs a model key; until one is set there, it says so, and everything else works.
 
 ## Test login
 
@@ -19,7 +21,7 @@ You can also sign up with any email address. No email is sent.
 For the MCP server, get a fresh user and token without signing up:
 
 ```bash
-BASE=http://localhost:3000    # or the live address
+BASE=https://twiggy-genie-alankrith.vercel.app
 curl -X POST $BASE/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
@@ -56,7 +58,7 @@ The first start creates the tables and loads the dataset. Without `GROQ_API_KEY`
 
 ## Connect an assistant
 
-Sign in, open **Connect**, and create a token. Then add an MCP server to your assistant with the URL `<address>/mcp` and the header `Authorization: Bearer <token>`.
+Sign in, open **Connect**, and create a token. Then add an MCP server to your assistant with the URL `https://twiggy-genie-alankrith.vercel.app/mcp` and the header `Authorization: Bearer <token>`.
 
 The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`.
 
