@@ -9,7 +9,7 @@ import { startSimulator } from './services/lifecycle';
 import { deleteOldEvalUsers } from './services/users';
 import { serveWeb } from './web';
 
-const database = await openDb(env.DATABASE_URL, '.data/pg');
+const database = await openDb(env.DATABASE_URL);
 await seedCatalogue(database.db);
 
 const ctx: Ctx = { db: database.db, bus: new EventBus(), now: () => new Date(), pace: DEMO_PACE };

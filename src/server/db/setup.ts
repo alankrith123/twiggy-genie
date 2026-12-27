@@ -3,7 +3,7 @@ import { env } from '../env';
 import { openDb } from './client';
 import { seedCatalogue } from './seed';
 
-const { db, close } = await openDb(env.DATABASE_URL, '.data/pg');
+const { db, close } = await openDb(env.DATABASE_URL);
 const counts = await seedCatalogue(db);
 console.log(`Database ready: ${counts.restaurants} restaurants, ${counts.dishes} dishes.`);
 await close();

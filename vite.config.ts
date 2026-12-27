@@ -7,8 +7,7 @@ export default defineConfig({
   build: { outDir: 'dist/web' },
   test: {
     include: ['tests/**/*.test.ts'],
-    // Each test file starts its own in-memory Postgres, which takes a second or two.
+    globalSetup: 'tests/helpers/postgres.ts',
     testTimeout: 20_000,
-    hookTimeout: 60_000,
   },
 });

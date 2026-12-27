@@ -15,7 +15,7 @@ const optional = z
 const Env = z.object({
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number().int().default(3000),
-  DATABASE_URL: optional,
+  DATABASE_URL: z.string({ error: 'Set it to your Neon connection string. See .env.example.' }).trim().min(1),
   GROQ_API_KEY: optional,
   LLM_PROVIDER: z.enum(['groq', 'openai-compatible']).default('groq'),
   LLM_BASE_URL: optional,
@@ -23,9 +23,10 @@ const Env = z.object({
   LLM_MODEL: z.string().default('openai/gpt-oss-120b'),
 });
 
-export const env = Env.parse(process.env);
-export const isProduction = env.NODE_ENV === 'production';
-
-if (isProduction && !env.DATABASE_URL) {
-  throw new Error('DATABASE_URL is not set. In production, point it at your Neon database.');
+const parsed = Env.safeParse(process.env);
+if (!parsed.success) {
+  console.error(`The settings are not right.\n${z.prettifyError(parsed.error)}`);
+  process.exit(1);
 }
+export const env = parsed.data;
+export const isProduction = env.NODE_ENV === 'production';
