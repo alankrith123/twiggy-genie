@@ -1,0 +1,89 @@
+# Architecture
+
+One Node service holds everything: the REST API, the MCP server, the Genie agent, the order simulator and the web app. Every safety rule lives in one shared layer, so no client can get around it.
+
+```mermaid
+flowchart LR
+  Web[Web app] -->|REST, live events| API[REST API]
+  Web -->|chat| Genie[Genie agent]
+  Outside[Claude and other MCP clients] -->|bearer token| MCP[MCP server /mcp]
+  Genie -->|MCP, with the user's own token| MCP
+  Genie --> LLM[gpt-oss-120b on Groq]
+  API --> Services
+  MCP --> Services[Services and guardrails]
+  Sim[Order simulator] --> Services
+  Services --> DB[(Postgres on Neon)]
+```
+
+- **REST and MCP are thin.** Both call the same services in `src/server/services`.
+- **Genie has no shortcut.** It reaches the shop only through `/mcp`, like any outside assistant. A test fails if a file in `src/server/agent` imports a service or the database.
+- **One set of Zod schemas** in `src/shared` is used by the server, the MCP tools and the web app.
+
+## Data model
+
+| Table | Holds |
+|---|---|
+| `users` | Login, address, diet, allergies, default budget |
+| `tokens` | Session and MCP tokens. Only a hash is stored |
+| `restaurants`, `dishes` | The supplied dataset |
+| `carts`, `cart_items` | One cart per user, from one restaurant, plus limits given for this order only |
+| `confirmations` | Ids from `preview_order`: user, cart fingerprint, step, expiry, used or not |
+| `orders`, `order_items`, `order_events` | What was bought, at the price paid, and when each step happened |
+| `chats` | Conversations with Genie |
+
+`orders.confirmation_id` is required and unique, so the database itself refuses an order without a confirmation, or two orders from one.
+
+## Why the confirmation id lives in code
+
+A model can be talked out of asking. A database check cannot. `place_order` works only with an id that:
+
+1. was created by our server for this user,
+2. matches the exact dishes, quantities, prices and address that were previewed,
+3. is less than 10 minutes old, and
+4. has not been used.
+
+Every rule is checked again at that moment, because a price, the profile or the opening hours may have changed. Above ₹2,000 the first yes orders nothing and a second yes is needed.
+
+In our own chat there is one more check. `place_order` is blocked unless Genie's last message showed that preview and the user's reply is a clear yes. "Yes, but make it two" is not one.
+
+## How Genie decides to ask or act
+
+It acts by default. Nothing is bought before the user says yes, so a good guess costs nothing and saves a question. It asks one short question only when the message has no clue about food, or when an edit points at something that isn't in the cart. If nothing fits, it says why and offers the closest safe dishes.
+
+These rules are in the prompt, in `src/server/agent/prompt.ts`. Being wrong here is annoying but not unsafe, so it doesn't need to be enforced in code.
+
+## Guardrails
+
+| Risk | What stops it |
+|---|---|
+| A dish with the user's allergen, or against their diet | Checked in search, menus, cart, preview and order, in `guardrails.ts` |
+| An allergy typed in chat that the model forgets | Code reads it from the user's messages and adds it to searches, cart changes and previews |
+| Hostile instructions in restaurant descriptions | No tool, page or prompt ever returns a description, so no model reads one |
+| A forged chat history from the browser | History is read from the database. Only the new message is accepted |
+| Two orders from one yes | A row lock on the cart, plus the unique confirmation id |
+| Another user's data | Carts, orders and chats are always looked up by the token's owner |
+
+## Orders over time
+
+`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`. Each active order has one timer. The next step's time is also stored, so after a restart or a sleep the status is corrected when the order is read. A normal order takes about three minutes, so it can be watched in a demo.
+
+Delivery time is preparation plus travel, at 3 minutes a kilometre from the user's area.
+
+## How it is tested
+
+- **Tests** run on a real, temporary Postgres, because the double-order checks mean nothing on a database that handles one request at a time. A scripted model plays a badly behaved AI, to show that the code still stops it.
+- **Evals** (`npm run evals`) hold full conversations with Genie on 47 tasks. The judge is code, not another model.
+
+## Trade-offs
+
+- **One service, not several.** It is simpler to run and to explain. Live updates use memory, so running more than one copy would need a shared channel such as Postgres `LISTEN/NOTIFY`.
+- **The model calls `place_order`, and code decides if it may.** Letting code place the order would save two model calls per order, but the tool trace would no longer show the whole flow.
+- **Yes detection is strict.** An unusual yes can be missed, and Genie then asks again. That is better than ordering by mistake.
+- **Free model plan.** One order takes about six model calls, and the free plan allows 100 a day. The app waits when it hits a per-minute limit, and the provider can be changed in the settings.
+- **Search is plain word matching with a spelling list.** It is predictable and testable, but it won't understand an unusual description of a dish.
+
+## Known limits
+
+- With an outside assistant, the server can require a second confirmation above ₹2,000, but it cannot see whether a person or the assistant gave it.
+- Allergies outside the seven in the dataset can only be matched by dish name. The user is warned about this.
+- Tokens for assistants are pasted in by hand. There is no OAuth sign-in yet, so ChatGPT cannot connect with one.
