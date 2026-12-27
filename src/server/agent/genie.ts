@@ -135,8 +135,8 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
 }
 
 /**
- * If the user said "no peanuts" or "I am vegetarian" anywhere in this chat, every search and every dish
- * added carries that limit, even when the model forgets to pass it on.
+ * If the user said "no peanuts" or "I am vegetarian" anywhere in this chat, every search, every dish
+ * added and every preview carries that limit, even when the model forgets to pass it on.
  */
 function rememberLimits(said: string[]) {
   const avoid = said.flatMap(allergensToAvoid);
@@ -151,7 +151,7 @@ function rememberLimits(said: string[]) {
       ...(diet && !input.diet && { diet }),
     };
   };
-  return { search_restaurants: apply, add_to_cart: apply };
+  return { search_restaurants: apply, add_to_cart: apply, preview_order: apply };
 }
 
 function tokensOf(usage: LanguageModelUsage) {

@@ -18,6 +18,10 @@ describe('allergensToAvoid', () => {
     ['mujhe peanut se allergy hai', ['peanut']],
     ['bina mungfali ke kuch spicy', ['peanut']],
     ['anda nahi chahiye', ['egg']],
+    ["I'm not allergic to dairy, but no peanuts please", ['peanut']],
+    ['not allergic to dairy and no soy please', ['soy']],
+    ["I'm not allergic to peanuts but my son is", ['peanut']],
+    ['not allergic to dairy, but my wife and kids are', ['dairy']],
   ])('%s', (text, expected) => {
     expect(allergensToAvoid(text).sort()).toEqual([...expected].sort());
   });
@@ -30,6 +34,7 @@ describe('allergensToAvoid', () => {
     'no idea, surprise me',
     'yes, no changes',
     'not allergic to anything',
+    'I’m not allergic to dairy or nuts',
     'feel free to pick',
     '',
   ])('nothing in: %s', (text) => {

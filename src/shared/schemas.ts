@@ -260,13 +260,17 @@ export const AddToCartInput = lenient(
 );
 export type AddToCartInput = z.infer<typeof AddToCartInput>;
 
-export const PreviewInput = lenient({
-  max_total: z.coerce
-    .number()
-    .positive()
-    .optional()
-    .describe('The most the user said they would pay for this order, e.g. 300 for "under 300"'),
-});
+export const PreviewInput = lenient(
+  {
+    max_total: z.coerce
+      .number()
+      .positive()
+      .optional()
+      .describe('The most the user said they would pay for this order, e.g. 300 for "under 300"'),
+    ...limits,
+  },
+  tidyLimits,
+);
 export type PreviewInput = z.infer<typeof PreviewInput>;
 
 export const PlaceOrderInput = lenient(

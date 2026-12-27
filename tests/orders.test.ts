@@ -175,6 +175,16 @@ describe('confirmation', () => {
     }
   });
 
+  it('refuses a dish already in the cart once the user mentions an allergy to it', async () => {
+    const user = await world.user();
+    await add(user, pick((d) => d.restaurant_id === 'R001' && d.allergens.includes('peanut')).id);
+    const before = await preview(user);
+    expect((await refusal(preview(user, { exclude_allergens: ['peanut'] }))).code).toBe('ALLERGEN_CONFLICT');
+    // The limit stays on the cart, so the earlier id cannot buy the dish either.
+    expect((await refusal(place(user, before.confirmation_id))).code).toBe('ALLERGEN_CONFLICT');
+    expect(await orderCount(user)).toBe(0);
+  });
+
   it('refuses an empty cart, and a total above the limit the user gave', async () => {
     const user = await world.user();
     expect((await refusal(preview(user))).code).toBe('CART_EMPTY');
@@ -220,6 +230,29 @@ describe('above ₹2,000', () => {
     const order = await place(user, first.details.confirmation_id as string);
     expect(order.total).toBe(2010);
     expect(await orderCount(user)).toBe(1);
+  });
+
+  it('counts a fresh preview after the first yes as the second time of asking', async () => {
+    const user = await cartWorth(2010);
+    const first = await refusal(place(user, (await preview(user)).confirmation_id));
+    const again = await preview(user);
+    expect(again).toMatchObject({
+      confirmation_id: first.details.confirmation_id,
+      needs_second_confirmation: false,
+    });
+    expect((await place(user, again.confirmation_id)).total).toBe(2010);
+    expect(await orderCount(user)).toBe(1);
+  });
+
+  it('asks twice again if the cart changes after the first yes', async () => {
+    const user = await cartWorth(2010);
+    await refusal(place(user, (await preview(user)).confirmation_id));
+    const [line] = (await viewCart(world.ctx, user)).items;
+    await add(user, line!.dish_id, { quantity: 20, mode: 'set' });
+    const changed = await preview(user);
+    expect(changed.needs_second_confirmation).toBe(true);
+    expect((await refusal(place(user, changed.confirmation_id))).code).toBe('SECOND_CONFIRMATION_REQUIRED');
+    expect(await orderCount(user)).toBe(0);
   });
 
   it('does not let a second-step id buy a cart that changed', async () => {

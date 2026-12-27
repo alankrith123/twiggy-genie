@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
-import { and, asc, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, type SQL } from 'drizzle-orm';
 import { SECOND_CONFIRMATION_ABOVE, rupees, type OrderStatus } from '../../shared/domain';
 import type { CartView, OrderView, PreviewInput, PreviewView } from '../../shared/schemas';
 import type { Db } from '../db/client';
@@ -13,6 +13,7 @@ import {
   type User,
 } from '../db/schema';
 import {
+  addLimits,
   assertCanDeliver,
   cartLimits,
   cartTimes,
@@ -45,6 +46,7 @@ interface Draft {
 }
 
 export async function previewOrder(ctx: Ctx, user: User, input: PreviewInput): Promise<PreviewView> {
+  await addLimits(ctx, user, input);
   const draft = await draftOrder(ctx.db, user, ctx.now());
   const { total } = draft.view;
   if (input.max_total !== undefined && total > input.max_total) {
@@ -56,8 +58,10 @@ export async function previewOrder(ctx: Ctx, user: User, input: PreviewInput): P
     );
   }
 
-  const confirmation = await issueConfirmation(ctx, ctx.db, user, draft, 1);
-  const askTwice = total > SECOND_CONFIRMATION_ABOVE;
+  // After a first yes to this exact cart, showing it again is the second time of asking.
+  const second = await openSecondConfirmation(ctx, user, draft);
+  const confirmation = second ?? (await issueConfirmation(ctx, ctx.db, user, draft, 1));
+  const askTwice = !second && total > SECOND_CONFIRMATION_ABOVE;
   return {
     ...draft.view,
     ...confirmation,
@@ -216,6 +220,25 @@ async function issueConfirmation(ctx: Ctx, db: Db, user: User, draft: Draft, ste
     expiresAt,
   });
   return { confirmation_id: id, expires_at: expiresAt.toISOString() };
+}
+
+/** The second-step id place_order gave out for this exact cart, if it can still be used. */
+async function openSecondConfirmation(ctx: Ctx, user: User, draft: Draft) {
+  const [open] = await ctx.db
+    .select({ id: confirmations.id, expiresAt: confirmations.expiresAt })
+    .from(confirmations)
+    .where(
+      and(
+        eq(confirmations.userId, user.id),
+        eq(confirmations.cartHash, draft.hash),
+        eq(confirmations.step, 2),
+        isNull(confirmations.usedAt),
+        gt(confirmations.expiresAt, ctx.now()),
+      ),
+    )
+    .orderBy(desc(confirmations.expiresAt))
+    .limit(1);
+  return open && { confirmation_id: open.id, expires_at: open.expiresAt.toISOString() };
 }
 
 /** Marks a confirmation as used. If anything later in the transaction fails, that is undone too. */

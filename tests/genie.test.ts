@@ -169,6 +169,25 @@ describe('when the model misbehaves, the code still stops it', () => {
     expect((await chat.cart()).items).toEqual([]);
   });
 
+  it('cannot order what is already in the cart once the user says they are allergic to it', async () => {
+    const peanut = pick((dish) => dish.restaurant_id === 'R001' && dish.allergens.includes('peanut'));
+    const chat = await talk([
+      { tool: 'add_to_cart', input: { dish_id: peanut.id } },
+      { tool: 'preview_order' },
+      { text: 'Shall I place this order?' },
+      { tool: 'preview_order' },
+      { text: 'Noted. Shall I place this order?' },
+      placeWith('newest'),
+      { text: 'Hm.' },
+    ]);
+    await chat.say('one of those please');
+    const late = await chat.say('oh wait, I am allergic to peanuts');
+    expect(late.calls[0].input).toEqual({ exclude_allergens: ['peanut'] });
+    expect(late.calls[0].output.content[0].text).toContain('ALLERGEN_CONFLICT');
+    expect((await chat.say('yes')).calls[0].state).toBe('output-denied');
+    expect(await chat.orders()).toEqual([]);
+  });
+
   it('cannot cancel an order nobody asked to cancel', async () => {
     const chat = await talk([...ORDER_DOSA, placeWith('approvedId'), { text: 'Ordered!' }]);
     await chat.say('a mysore masala dosa please');

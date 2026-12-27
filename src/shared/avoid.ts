@@ -24,6 +24,13 @@ const BEFORE = new RegExp(
 const AFTER = /\b((?:tree\s+)?[a-z_]+)[\s-]+(free|allerg\w*|intoleran\w*|se allerg\w*|nahi|nahin|mat)\b/g;
 
 /**
+ * "I'm not allergic to dairy" sets no limit, so it is taken out before looking for limits.
+ * "I'm not allergic to dairy but my son is" does set one, so that stays.
+ */
+const NOT_ALLERGIC =
+  /\b(?:not|isn't|aren't) (?:allergic|intolerant) to (?:any )?[a-z_-]+(?![a-z_-])(?!,? (?:but|though|and|only) (?:[a-z']+ ){1,6}(?:is|are)\b(?! not))/g;
+
+/**
  * "I don't want paneer" is about paneer, not about all dairy. These words name an ingredient people
  * simply dislike, so they only count as an allergen when the sentence is about an allergy.
  */
@@ -49,6 +56,7 @@ function readNegations(text: string): { negated: Negated[]; rest: string } {
   const rest = text
     .toLowerCase()
     .replace(/[’‘`]/g, "'")
+    .replace(NOT_ALLERGIC, ' ')
     .replace(BEFORE, (_, marker: string, list: string) => take(marker, list))
     .replace(AFTER, (_, list: string, marker: string) => take(marker, list));
   return { negated, rest };

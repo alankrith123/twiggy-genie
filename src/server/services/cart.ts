@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { MAX_QUANTITY, parseAllergens, rupees, type Diet } from '../../shared/domain';
-import type { AddToCartInput, CartView } from '../../shared/schemas';
+import type { AddToCartInput, CartView, PreviewInput } from '../../shared/schemas';
 import type { Db } from '../db/client';
 import { cartItems, carts, dishes, restaurants, type Dish, type Restaurant, type User } from '../db/schema';
 import { RuleError, type Ctx } from './context';
@@ -38,10 +38,7 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Pr
     const cart = await readCart(tx, user.id, ctx.now());
     const { dish, restaurant } = await findDish(tx, input.dish_id);
 
-    const extraDiet = cart.extraDiet ? strictest(cart.extraDiet, input.diet) : (input.diet ?? null);
-    const extraAllergens = [
-      ...new Set([...cart.extraAllergens, ...parseAllergens(input.exclude_allergens ?? [])]),
-    ];
+    const { extraDiet, extraAllergens } = tighten(cart, input);
     const limits = limitsFor(user, { diet: extraDiet, allergens: extraAllergens });
 
     const inCart = cart.lines.find((line) => line.dish.id === dish.id)?.quantity ?? 0;
@@ -110,7 +107,31 @@ export async function clearCart(ctx: Ctx, user: User): Promise<CartView> {
   return viewCart(ctx, user);
 }
 
+type ExtraLimits = Pick<PreviewInput, 'diet' | 'exclude_allergens'>;
+
+/** The limits given for this order so far, plus new ones. They only ever get stricter. */
+function tighten(cart: CartState, extra: ExtraLimits) {
+  return {
+    extraDiet: cart.extraDiet ? strictest(cart.extraDiet, extra.diet) : (extra.diet ?? null),
+    extraAllergens: [...new Set([...cart.extraAllergens, ...parseAllergens(extra.exclude_allergens ?? [])])],
+  };
+}
+
 // ---------------------------------------------------------------- shared with orders.ts
+
+/** Keeps a limit the user mentions late, so that it also covers what is already in the cart. */
+export async function addLimits(ctx: Ctx, user: User, extra: ExtraLimits): Promise<void> {
+  if (!extra.diet && !extra.exclude_allergens?.length) return;
+  await ctx.db.transaction(async (tx) => {
+    await lockCart(tx, user.id);
+    const cart = await readCart(tx, user.id, ctx.now());
+    await tx
+      .update(carts)
+      .set({ ...tighten(cart, extra), updatedAt: ctx.now() })
+      .where(eq(carts.userId, user.id));
+  });
+  ctx.bus.publish(user.id, { type: 'cart' });
+}
 
 /** Holds the user's cart until the transaction ends, so it cannot change while it is being bought. */
 export async function lockCart(tx: Db, userId: string): Promise<void> {
