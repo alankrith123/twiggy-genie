@@ -150,6 +150,10 @@ describe('text from Genie', () => {
     );
   });
 
+  it('puts normal spaces where the model writes narrow ones', () => {
+    expect(html('Total\u202f₹272, in 20\u202fmin')).toBe('<p>Total ₹272, in 20 min</p>');
+  });
+
   it('never turns text into markup', () => {
     const out = html('**<img src=x onerror=alert(1)>** [click](javascript:alert(1))');
     expect(out).not.toMatch(/<(?:img|a)\b/);
