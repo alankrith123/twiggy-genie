@@ -1,0 +1,240 @@
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { MAX_QUANTITY, parseAllergens, rupees, type Diet } from '../../shared/domain';
+import type { AddToCartInput, CartView } from '../../shared/schemas';
+import type { Db } from '../db/client';
+import { cartItems, carts, dishes, restaurants, type Dish, type Restaurant, type User } from '../db/schema';
+import { RuleError, type Ctx } from './context';
+import { travelMinutes } from './geo';
+import {
+  assertAllowed,
+  findConflict,
+  limitsFor,
+  strictest,
+  untrackedWarnings,
+  type Limits,
+} from './guardrails';
+
+export interface CartState {
+  restaurant: Restaurant | null;
+  lines: { dish: Dish; quantity: number }[];
+  /** Given in chat for this order only. */
+  extraAllergens: string[];
+  extraDiet: Diet | null;
+}
+
+/** "No peanuts today" should not still apply next week. */
+const EXTRA_LIMITS_LAST_MS = 6 * 60 * 60 * 1000;
+
+export async function viewCart(ctx: Ctx, user: User): Promise<CartView> {
+  return toCartView(user, await readCart(ctx.db, user.id, ctx.now()));
+}
+
+/** Adds, changes or removes one dish. Every rule is checked here, whoever is calling. */
+export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Promise<CartView> {
+  const notes: string[] = [];
+
+  const view = await ctx.db.transaction(async (tx) => {
+    await lockCart(tx, user.id);
+    const cart = await readCart(tx, user.id, ctx.now());
+    const { dish, restaurant } = await findDish(tx, input.dish_id);
+
+    const extraDiet = cart.extraDiet ? strictest(cart.extraDiet, input.diet) : (input.diet ?? null);
+    const extraAllergens = [
+      ...new Set([...cart.extraAllergens, ...parseAllergens(input.exclude_allergens ?? [])]),
+    ];
+    const limits = limitsFor(user, { diet: extraDiet, allergens: extraAllergens });
+
+    const inCart = cart.lines.find((line) => line.dish.id === dish.id)?.quantity ?? 0;
+    const removing = input.quantity === 0;
+    if (removing) {
+      if (inCart === 0) throw new RuleError('NOT_IN_CART', `${dish.name} is not in the cart.`);
+      await removeItems(tx, user.id, [dish.id]);
+    } else {
+      assertAllowed(dish, limits);
+      assertCanDeliver(restaurant, user);
+
+      const others = cart.lines.filter((line) => line.dish.restaurantId !== restaurant.id);
+      if (others.length > 0 && !input.start_new_cart) {
+        throw new RuleError(
+          'DIFFERENT_RESTAURANT',
+          `The cart has dishes from ${cart.restaurant?.name}, and one order comes from one restaurant. ` +
+            `Ask the user whether to give those up for ${dish.name} from ${restaurant.name}. ` +
+            'If they agree, call add_to_cart again with start_new_cart true.',
+        );
+      }
+      const startingEmpty = input.start_new_cart;
+      if (startingEmpty) await removeItems(tx, user.id);
+
+      const quantity = (input.mode === 'set' || startingEmpty ? 0 : inCart) + input.quantity;
+      if (quantity > MAX_QUANTITY) {
+        throw new RuleError('QUANTITY_LIMIT', `One order can have at most ${MAX_QUANTITY} of a dish.`);
+      }
+      await tx
+        .insert(cartItems)
+        .values({ userId: user.id, dishId: dish.id, quantity, addedAt: ctx.now() })
+        .onConflictDoUpdate({ target: [cartItems.userId, cartItems.dishId], set: { quantity } });
+    }
+
+    // A new limit, or a changed profile, can rule out something that was fine when it was added.
+    for (const line of (await readCart(tx, user.id, ctx.now())).lines) {
+      const conflict = findConflict(line.dish, limits);
+      if (!conflict) continue;
+      await removeItems(tx, user.id, [line.dish.id]);
+      notes.push(`Removed ${line.dish.name} from the cart: it ${conflict.reason}.`);
+    }
+
+    const stillThere = await tx.$count(cartItems, eq(cartItems.userId, user.id));
+    await tx
+      .update(carts)
+      .set({
+        restaurantId: stillThere > 0 ? (removing ? cart.restaurant?.id : restaurant.id) : null,
+        extraAllergens,
+        extraDiet,
+        updatedAt: ctx.now(),
+      })
+      .where(eq(carts.userId, user.id));
+
+    return toCartView(user, await readCart(tx, user.id, ctx.now()));
+  });
+
+  ctx.bus.publish(user.id, { type: 'cart' });
+  return { ...view, warnings: [...notes, ...view.warnings] };
+}
+
+export async function clearCart(ctx: Ctx, user: User): Promise<CartView> {
+  await ctx.db.transaction(async (tx) => {
+    await lockCart(tx, user.id);
+    await emptyCart(tx, user.id, ctx.now());
+  });
+  ctx.bus.publish(user.id, { type: 'cart' });
+  return viewCart(ctx, user);
+}
+
+// ---------------------------------------------------------------- shared with orders.ts
+
+/** Holds the user's cart until the transaction ends, so it cannot change while it is being bought. */
+export async function lockCart(tx: Db, userId: string): Promise<void> {
+  await tx.insert(carts).values({ userId }).onConflictDoNothing();
+  await tx.select({ userId: carts.userId }).from(carts).where(eq(carts.userId, userId)).for('update');
+}
+
+export async function readCart(db: Db, userId: string, now: Date): Promise<CartState> {
+  const [row] = await db
+    .select()
+    .from(carts)
+    .leftJoin(restaurants, eq(restaurants.id, carts.restaurantId))
+    .where(eq(carts.userId, userId));
+  const lines = await db
+    .select({ dish: dishes, quantity: cartItems.quantity })
+    .from(cartItems)
+    .innerJoin(dishes, eq(dishes.id, cartItems.dishId))
+    .where(eq(cartItems.userId, userId))
+    .orderBy(asc(cartItems.addedAt), asc(cartItems.dishId));
+
+  const fresh = row && now.getTime() - row.carts.updatedAt.getTime() < EXTRA_LIMITS_LAST_MS;
+  return {
+    restaurant: row?.restaurants ?? null,
+    lines,
+    extraAllergens: fresh ? row.carts.extraAllergens : [],
+    extraDiet: fresh ? row.carts.extraDiet : null,
+  };
+}
+
+/** Removes the dishes and the limits that were given for this order. */
+export async function emptyCart(tx: Db, userId: string, now: Date): Promise<void> {
+  await removeItems(tx, userId);
+  await tx
+    .update(carts)
+    .set({ restaurantId: null, extraAllergens: [], extraDiet: null, updatedAt: now })
+    .where(eq(carts.userId, userId));
+}
+
+export function cartLimits(user: User, cart: CartState): Limits {
+  return limitsFor(user, { diet: cart.extraDiet, allergens: cart.extraAllergens });
+}
+
+export function assertCanDeliver(restaurant: Restaurant, user: User): void {
+  if (restaurant.city !== user.city) {
+    throw new RuleError(
+      'OUT_OF_DELIVERY_AREA',
+      `${restaurant.name} is in ${restaurant.city} and cannot deliver to ${user.city}. ` +
+        `Use search_restaurants to find a place in ${user.city}.`,
+    );
+  }
+  if (!restaurant.isOpen) {
+    throw new RuleError(
+      'RESTAURANT_CLOSED',
+      `${restaurant.name} is closed now and cannot take orders. Offer another restaurant.`,
+    );
+  }
+}
+
+export function cartTotal(cart: CartState): number {
+  return cart.lines.reduce((sum, line) => sum + line.dish.price * line.quantity, 0);
+}
+
+/** Dishes cook side by side, so the slowest one decides. */
+export function cartTimes(restaurant: Restaurant, cart: CartState, user: User) {
+  return {
+    prepMinutes: Math.max(...cart.lines.map((line) => line.dish.prepMinutes)),
+    travelMinutes: travelMinutes(restaurant, user),
+  };
+}
+
+export function toCartView(user: User, cart: CartState): CartView {
+  const limits = cartLimits(user, cart);
+  const total = cartTotal(cart);
+  const times = cart.restaurant && cart.lines.length > 0 ? cartTimes(cart.restaurant, cart, user) : null;
+
+  const warnings = cart.lines.flatMap(({ dish }) => {
+    const conflict = findConflict(dish, limits);
+    return conflict ? [`${dish.name} ${conflict.reason}. It must be removed before ordering.`] : [];
+  });
+  if (times && !cart.restaurant!.isOpen) {
+    warnings.push(`${cart.restaurant!.name} is closed now, so this cannot be ordered.`);
+  }
+  if (total > user.budget) {
+    warnings.push(`The total of ${rupees(total)} is above the usual budget of ${rupees(user.budget)}.`);
+  }
+  if (cart.lines.length > 0) warnings.push(...untrackedWarnings(limits));
+
+  return {
+    restaurant: cart.restaurant && { restaurant_id: cart.restaurant.id, name: cart.restaurant.name },
+    items: cart.lines.map(({ dish, quantity }) => ({
+      dish_id: dish.id,
+      name: dish.name,
+      quantity,
+      unit_price: dish.price,
+      line_total: dish.price * quantity,
+      veg_type: dish.vegType,
+      spice_level: dish.spiceLevel,
+      allergens: dish.allergens,
+    })),
+    total,
+    eta_minutes: times && times.prepMinutes + times.travelMinutes,
+    avoiding: limits.allergens,
+    diet: limits.diet,
+    warnings,
+  };
+}
+
+async function findDish(db: Db, rawId: string) {
+  const [found] = await db
+    .select({ dish: dishes, restaurant: restaurants })
+    .from(dishes)
+    .innerJoin(restaurants, eq(restaurants.id, dishes.restaurantId))
+    .where(eq(dishes.id, rawId.toUpperCase()));
+  if (!found) {
+    throw new RuleError(
+      'DISH_NOT_FOUND',
+      'There is no dish with that id. Use an id from search_restaurants or get_menu.',
+    );
+  }
+  return found;
+}
+
+async function removeItems(tx: Db, userId: string, dishIds?: string[]): Promise<void> {
+  await tx
+    .delete(cartItems)
+    .where(and(eq(cartItems.userId, userId), dishIds && inArray(cartItems.dishId, dishIds)));
+}

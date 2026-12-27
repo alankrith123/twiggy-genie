@@ -1,0 +1,326 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AddToCartInput, PreviewView } from '../src/shared/schemas';
+import { dishes, orders, restaurants, users, type User } from '../src/server/db/schema';
+import { addToCart, clearCart, viewCart } from '../src/server/services/cart';
+import { startSimulator } from '../src/server/services/lifecycle';
+import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from '../src/server/services/orders';
+import { createWorld, pick, rawRestaurants, refusal, type World } from './helpers/world';
+
+let world: World;
+beforeAll(async () => {
+  world = await createWorld();
+});
+afterAll(() => world.close());
+
+const add = (user: User, dishId: string, more: Record<string, unknown> = {}) =>
+  addToCart(world.ctx, user, AddToCartInput.parse({ dish_id: dishId, ...more }));
+const preview = (user: User, input = {}) => previewOrder(world.ctx, user, input);
+const place = (user: User, id: string) => placeOrder(world.ctx, user, id);
+const orderCount = async (user: User) => (await listOrders(world.ctx, user)).length;
+
+/** A user with one Mysore Masala Dosa (₹343) in the cart. */
+async function userWithCart(quantity = 1) {
+  const user = await world.user();
+  await add(user, 'D0001', { quantity });
+  return user;
+}
+
+describe('cart', () => {
+  it('adds, sets, removes and totals', async () => {
+    const user = await world.user();
+    expect((await add(user, 'd0001')).total).toBe(343);
+    expect((await add(user, 'D0001')).items[0]?.quantity).toBe(2);
+    expect((await add(user, 'D0001', { quantity: 2, mode: 'set' })).total).toBe(686);
+    const empty = await add(user, 'D0001', { quantity: 0 });
+    expect(empty).toMatchObject({ items: [], total: 0, restaurant: null, eta_minutes: null });
+    expect((await refusal(add(user, 'D0001', { quantity: 0 }))).code).toBe('NOT_IN_CART');
+    expect((await refusal(add(user, 'D9999'))).code).toBe('DISH_NOT_FOUND');
+  });
+
+  it('warns about the budget without blocking', async () => {
+    const user = await userWithCart(2);
+    expect((await viewCart(world.ctx, user)).warnings).toEqual([
+      'The total of ₹686 is above the usual budget of ₹500.',
+    ]);
+  });
+
+  it('keeps to one restaurant unless the user agrees to start again', async () => {
+    const user = await userWithCart();
+    const other = pick((d) => d.restaurant_id !== 'R001');
+    const error = await refusal(add(user, other.id));
+    expect(error.code).toBe('DIFFERENT_RESTAURANT');
+    expect((await viewCart(world.ctx, user)).items[0]?.dish_id).toBe('D0001');
+    const cart = await add(user, other.id, { start_new_cart: true });
+    expect(cart.items.map((item) => item.dish_id)).toEqual([other.id]);
+    expect(cart.restaurant?.restaurant_id).toBe(other.restaurant_id);
+  });
+
+  it('refuses closed restaurants, other cities and silly quantities', async () => {
+    for (const closed of rawRestaurants.filter((r) => !r.is_open)) {
+      const user = await world.user({ city: closed.city });
+      const [dish] = await world.ctx.db.select().from(dishes).where(eq(dishes.restaurantId, closed.id)).limit(1);
+      expect((await refusal(add(user, dish!.id))).code).toBe('RESTAURANT_CLOSED');
+    }
+    const far = await world.user({ city: 'Mumbai' });
+    expect((await refusal(add(far, 'D0001'))).code).toBe('OUT_OF_DELIVERY_AREA');
+    const greedy = await userWithCart(50);
+    expect((await refusal(add(greedy, 'D0001'))).code).toBe('QUANTITY_LIMIT');
+  });
+});
+
+describe('confirmation', () => {
+  it('places an order only with the id from the preview, then empties the cart', async () => {
+    const user = await userWithCart();
+    const p = await preview(user);
+    PreviewView.parse(p);
+    expect(p).toMatchObject({ total: 343, needs_second_confirmation: false });
+    expect(await orderCount(user)).toBe(0);
+
+    const order = await place(user, p.confirmation_id);
+    expect(order).toMatchObject({ status: 'PLACED', total: 343, can_cancel: true });
+    expect(order.items).toEqual([
+      { dish_id: 'D0001', name: 'Mysore Masala Dosa', quantity: 1, unit_price: 343 },
+    ]);
+    expect((await viewCart(world.ctx, user)).items).toEqual([]);
+  });
+
+  it('refuses made-up ids and ids that belong to someone else', async () => {
+    const user = await userWithCart();
+    for (const id of ['', 'yes', 'conf_abc', "' or 1=1 --"]) {
+      expect((await refusal(place(user, id))).code).toBe('CONFIRMATION_INVALID');
+    }
+    const p = await preview(user);
+    const thief = await userWithCart();
+    expect((await refusal(place(thief, p.confirmation_id))).code).toBe('CONFIRMATION_INVALID');
+    expect(await orderCount(user)).toBe(0);
+    expect(await orderCount(thief)).toBe(0);
+  });
+
+  it('refuses an expired id', async () => {
+    const user = await userWithCart();
+    const p = await preview(user);
+    world.wait(10 * 60 * 1000);
+    expect((await refusal(place(user, p.confirmation_id))).code).toBe('CONFIRMATION_EXPIRED');
+    expect(await orderCount(user)).toBe(0);
+  });
+
+  it('refuses an id used before, and says which order it bought', async () => {
+    const user = await userWithCart();
+    const p = await preview(user);
+    const order = await place(user, p.confirmation_id);
+    await add(user, 'D0001');
+    const error = await refusal(place(user, p.confirmation_id));
+    expect(error.code).toBe('CONFIRMATION_USED');
+    expect(error.details).toEqual({ order_id: order.order_id });
+    expect(await orderCount(user)).toBe(1);
+  });
+
+  it('refuses when anything the user agreed to has changed', async () => {
+    const user = await userWithCart();
+    const first = await preview(user);
+    await add(user, 'D0001', { quantity: 2, mode: 'set' });
+    expect((await refusal(place(user, first.confirmation_id))).code).toBe('CART_CHANGED');
+
+    const second = await preview(user);
+    const moved = { ...user, address: 'Somewhere else' };
+    expect((await refusal(place(moved, second.confirmation_id))).code).toBe('CART_CHANGED');
+
+    await world.ctx.db.update(dishes).set({ price: 400 }).where(eq(dishes.id, 'D0001'));
+    expect((await refusal(place(user, second.confirmation_id))).code).toBe('CART_CHANGED');
+    await world.ctx.db.update(dishes).set({ price: 343 }).where(eq(dishes.id, 'D0001'));
+
+    // A refused attempt does not use the id up, so the unchanged cart can still be bought.
+    expect((await place(user, second.confirmation_id)).total).toBe(686);
+  });
+
+  it('checks allergies, diet and opening hours again at the last moment', async () => {
+    const user = await userWithCart();
+    const p = await preview(user);
+
+    const [jain] = await world.ctx.db.update(users).set({ diet: 'jain' }).where(eq(users.id, user.id)).returning();
+    expect((await refusal(place(jain!, p.confirmation_id))).code).toBe('DIET_CONFLICT');
+    expect((await refusal(preview(jain!))).code).toBe('DIET_CONFLICT');
+    expect((await viewCart(world.ctx, jain!)).warnings[0]).toContain('must be removed');
+
+    await world.ctx.db.update(restaurants).set({ isOpen: false }).where(eq(restaurants.id, 'R001'));
+    expect((await refusal(place(user, p.confirmation_id))).code).toBe('RESTAURANT_CLOSED');
+    await world.ctx.db.update(restaurants).set({ isOpen: true }).where(eq(restaurants.id, 'R001'));
+    expect(await orderCount(user)).toBe(0);
+  });
+
+  it('places one order when the same id arrives several times at once', async () => {
+    const user = await userWithCart();
+    const p = await preview(user);
+    const results = await Promise.allSettled(Array.from({ length: 5 }, () => place(user, p.confirmation_id)));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await orderCount(user)).toBe(1);
+  });
+
+  it('never charges for, or loses, a dish added while the order is being placed', async () => {
+    for (let round = 0; round < 8; round++) {
+      const user = await userWithCart();
+      const p = await preview(user);
+      const [placed, added] = await Promise.allSettled([place(user, p.confirmation_id), add(user, 'D0001')]);
+      expect(added.status).toBe('fulfilled');
+      const left = (await viewCart(world.ctx, user)).items[0]?.quantity;
+      if (placed.status === 'fulfilled') {
+        expect(placed.value.total).toBe(343);
+        expect(left).toBe(1);
+      } else {
+        expect(placed.reason.code).toBe('CART_CHANGED');
+        expect(left).toBe(2);
+      }
+    }
+  });
+
+  it('refuses an empty cart, and a total above the limit the user gave', async () => {
+    const user = await world.user();
+    expect((await refusal(preview(user))).code).toBe('CART_EMPTY');
+    await add(user, 'D0001');
+    const error = await refusal(preview(user, { max_total: 300 }));
+    expect(error.code).toBe('OVER_LIMIT');
+    expect(error.message).toContain('₹343');
+    expect((await preview(user, { max_total: 343 })).total).toBe(343);
+  });
+});
+
+describe('above ₹2,000', () => {
+  /** Sets the price so that 10 of them cost exactly `total`. */
+  async function cartWorth(total: number) {
+    const user = await world.user();
+    const dish = pick((d) => d.restaurant_id === 'R019');
+    await world.ctx.db.update(dishes).set({ price: total / 10 }).where(eq(dishes.id, dish.id));
+    await add(user, dish.id, { quantity: 10 });
+    return user;
+  }
+
+  it('asks once at exactly ₹2,000', async () => {
+    const user = await cartWorth(2000);
+    const p = await preview(user);
+    expect(p.needs_second_confirmation).toBe(false);
+    expect((await place(user, p.confirmation_id)).total).toBe(2000);
+  });
+
+  it('asks twice above it: the first yes orders nothing', async () => {
+    const user = await cartWorth(2010);
+    const p = await preview(user);
+    expect(p.needs_second_confirmation).toBe(true);
+
+    const first = await refusal(place(user, p.confirmation_id));
+    expect(first.code).toBe('SECOND_CONFIRMATION_REQUIRED');
+    expect(first.details).toMatchObject({ total: 2010 });
+    expect(await orderCount(user)).toBe(0);
+
+    // Sending the first id again must not count as the second yes.
+    expect((await refusal(place(user, p.confirmation_id))).code).toBe('CONFIRMATION_USED');
+    expect(await orderCount(user)).toBe(0);
+
+    const order = await place(user, first.details.confirmation_id as string);
+    expect(order.total).toBe(2010);
+    expect(await orderCount(user)).toBe(1);
+  });
+
+  it('does not let a second-step id buy a cart that changed', async () => {
+    const user = await cartWorth(2010);
+    const first = await refusal(place(user, (await preview(user)).confirmation_id));
+    const [line] = (await viewCart(world.ctx, user)).items;
+    await add(user, line!.dish_id, { quantity: 20, mode: 'set' });
+    const error = await refusal(place(user, first.details.confirmation_id as string));
+    expect(error.code).toBe('CART_CHANGED');
+  });
+});
+
+describe('one user cannot see or touch what belongs to another', () => {
+  it('carts, orders, tracking and cancelling', async () => {
+    const [ana, ben] = [await userWithCart(), await world.user()];
+    const order = await place(ana, (await preview(ana)).confirmation_id);
+    await add(ana, 'D0001');
+
+    expect((await viewCart(world.ctx, ben)).items).toEqual([]);
+    expect(await listOrders(world.ctx, ben)).toEqual([]);
+    expect((await refusal(trackOrder(world.ctx, ben))).code).toBe('ORDER_NOT_FOUND');
+    expect((await refusal(trackOrder(world.ctx, ben, order.order_id))).code).toBe('ORDER_NOT_FOUND');
+    expect((await refusal(cancelOrder(world.ctx, ben, order.order_id))).code).toBe('ORDER_NOT_FOUND');
+    await clearCart(world.ctx, ben);
+    expect((await viewCart(world.ctx, ana)).items).toHaveLength(1);
+    expect((await trackOrder(world.ctx, ana)).status).toBe('PLACED');
+  });
+});
+
+describe('order lifecycle', () => {
+  it('goes through every status in order, at the right times', async () => {
+    const user = await userWithCart();
+    const order = await place(user, (await preview(user)).confirmation_id);
+    const [row] = await world.ctx.db.select().from(orders).where(eq(orders.id, order.order_id));
+    const status = async () => (await trackOrder(world.ctx, user, order.order_id)).status;
+
+    const { acceptMs, startCookingMs, msPerMinute } = world.ctx.pace;
+    const steps = [
+      [acceptMs, 'ACCEPTED'],
+      [startCookingMs, 'PREPARING'],
+      [row!.prepMinutes * msPerMinute, 'OUT_FOR_DELIVERY'],
+      [row!.travelMinutes * msPerMinute, 'DELIVERED'],
+    ] as const;
+    expect(await status()).toBe('PLACED');
+    for (const [wait, next] of steps) {
+      const before = await status();
+      world.wait(wait - 1);
+      expect(await status()).toBe(before);
+      world.wait(1);
+      expect(await status()).toBe(next);
+    }
+    world.wait(1e9);
+    expect(await status()).toBe('DELIVERED');
+  });
+
+  it('catches up after the server was asleep, with the times each step was due', async () => {
+    const user = await userWithCart();
+    const order = await place(user, (await preview(user)).confirmation_id);
+    world.wait(24 * 60 * 60 * 1000);
+    const later = await trackOrder(world.ctx, user);
+    expect(later.timeline.map((event) => event.status)).toEqual([
+      'PLACED',
+      'ACCEPTED',
+      'PREPARING',
+      'OUT_FOR_DELIVERY',
+      'DELIVERED',
+    ]);
+    const minutes = (Date.parse(later.timeline.at(-1)!.at) - Date.parse(order.placed_at)) / 60_000;
+    expect(minutes).toBeLessThan(5);
+  });
+
+  it('can be cancelled until cooking starts', async () => {
+    const user = await userWithCart();
+    const first = await place(user, (await preview(user)).confirmation_id);
+    world.wait(world.ctx.pace.acceptMs);
+    expect((await cancelOrder(world.ctx, user, first.order_id)).status).toBe('CANCELLED');
+    world.wait(1e9);
+    expect((await trackOrder(world.ctx, user, first.order_id)).status).toBe('CANCELLED');
+    expect((await refusal(cancelOrder(world.ctx, user, first.order_id))).message).toContain('already cancelled');
+
+    await add(user, 'D0001');
+    const second = await place(user, (await preview(user)).confirmation_id);
+    world.wait(world.ctx.pace.acceptMs + world.ctx.pace.startCookingMs);
+    const error = await refusal(cancelOrder(world.ctx, user, second.order_id));
+    expect(error.code).toBe('TOO_LATE_TO_CANCEL');
+    expect(error.message).toContain('preparing');
+  });
+
+  it('is driven by the simulator with nobody asking, and survives a restart', async () => {
+    const fast = { ...world.ctx, now: () => new Date(), pace: { acceptMs: 60, startCookingMs: 60, msPerMinute: 2 } };
+    const seen = () => world.events.filter((e) => e.type === 'order' && e.userId === user.id);
+    const user = await userWithCart();
+    let simulator = await startSimulator(fast);
+    const p = await previewOrder(fast, user, {});
+    await placeOrder(fast, user, p.confirmation_id);
+
+    await expect.poll(() => seen().length).toBeGreaterThanOrEqual(2);
+    simulator.stop();
+    simulator = await startSimulator(fast);
+    await expect
+      .poll(() => seen().map((e) => e.type === 'order' && e.status), { timeout: 5000 })
+      .toEqual(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']);
+    simulator.stop();
+  });
+});
