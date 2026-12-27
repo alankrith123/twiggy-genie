@@ -75,10 +75,14 @@ Delivery time is preparation plus travel, at 3 minutes a kilometre from the user
 
 ## On Vercel
 
-Vercel serves the built pages. Everything else is one function: `api/index.js` runs `src/server/vercel.ts`, the same app as `src/server/index.ts` without a port of its own. Vercel can put it to sleep or run several copies, so two things differ from one long-running server:
+Vercel serves the built pages. Everything else is one function: `api/index.js` runs `src/server/vercel.ts`, the same app as `src/server/index.ts` without a port of its own. Vercel can put it to sleep, run several copies and cut a response off after five minutes. So nothing important may live only in memory:
 
-- Timers stop while it sleeps. That is why the status is corrected when an order is read.
-- A live update can be missed if it happened in another copy. The page catches up when its connection restarts, or on a reload.
+- **Orders move on when they are read**, because timers stop while the app sleeps.
+- **Live updates come from the database.** News of a change stays inside the copy that made it: of 8 cart changes made at once on the live site, an open page first heard only 2. Now each page's event stream also reads the database every two seconds, in `src/server/services/watch.ts`.
+- **A stream ends after four minutes.** The page connects again by itself and catches up.
+- **A page listens only while someone is using it.** An open stream uses up the free hours of the server and the database, so it closes when the tab is hidden or left alone for ten minutes.
+
+Rate limits are counted in each copy, so they are looser on Vercel than on one server.
 
 ## How it is tested
 
@@ -87,7 +91,7 @@ Vercel serves the built pages. Everything else is one function: `api/index.js` r
 
 ## Trade-offs
 
-- **One service, not several.** It is simpler to run and to explain. Live updates use memory, so running more than one copy would need a shared channel such as Postgres `LISTEN/NOTIFY`.
+- **One service, not several.** It is simpler to run and to explain. Copies of it share only the database, so a change made in another copy reaches an open page within about two seconds. Postgres `LISTEN/NOTIFY` would be faster, but each copy would need a connection that never closes.
 - **The model calls `place_order`, and code decides if it may.** Letting code place the order would save two model calls per order, but the tool trace would no longer show the whole flow.
 - **Yes detection is strict.** An unusual yes can be missed, and Genie then asks again. That is better than ordering by mistake.
 - **Free model plan.** One order takes about six model calls, and the free plan allows 100 a day. The app waits when it hits a per-minute limit, and the provider can be changed in the settings.

@@ -78,7 +78,7 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 | Guardrails in code: allergies, diet, second yes above ₹2,000, hostile text in restaurant data | Done |
 | Evals | Runner done: 40 intents and 7 extra tasks. Not yet run against a live model |
 | Streaming replies with a tool trace | Done |
-| Live order tracking and a cart that updates live | Done. On Vercel an update can be missed until the page is reloaded |
+| Live order tracking and a cart that updates live | Done |
 | Hinglish | Partly: Genie answers in it, and "haan, kar do" counts as a yes |
 | Preference memory, voice, group orders, weather suggestions | Not built |
 
