@@ -43,6 +43,8 @@ export function OrderCard({ order }: { order: OrderView }) {
           })}
         </ol>
       )}
+      {/* Genie says "about 20 minutes", and the food is there after two. */}
+      {!cancelled && order.status !== 'DELIVERED' && <small>Sped up for this demo: it arrives in a few minutes.</small>}
       <footer>
         <small>{order.order_id}</small>
         {order.can_cancel &&

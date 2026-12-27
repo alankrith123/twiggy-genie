@@ -37,6 +37,18 @@ const preview: PreviewView = {
   needs_second_confirmation: false,
   next_step: '',
 };
+const order: OrderView = {
+  order_id: 'ORD-1',
+  status: 'PLACED',
+  restaurant: cart.restaurant!,
+  items: cart.items,
+  total: 686,
+  address: 'MG Road',
+  eta_minutes: 31,
+  placed_at: preview.expires_at,
+  timeline: [{ status: 'PLACED', at: preview.expires_at }],
+  can_cancel: true,
+};
 
 const succeeded = (data: object) => ({ structuredContent: data });
 const refused = (data: object) => ({ isError: true, content: [{ type: 'text', text: JSON.stringify(data) }] });
@@ -128,27 +140,23 @@ describe('the tool trace', () => {
   });
 });
 
-it('shows the live order, not the one from when the message was written', () => {
-  const order: OrderView = {
-    order_id: 'ORD-1',
-    status: 'PLACED',
-    restaurant: cart.restaurant!,
-    items: cart.items,
-    total: 686,
-    address: 'MG Road',
-    eta_minutes: 31,
-    placed_at: preview.expires_at,
-    timeline: [{ status: 'PLACED', at: preview.expires_at }],
-    can_cancel: true,
-  };
-  const parts = [call('place_order', succeeded(order))];
-  expect(show(parts)).toContain('role="status">Placed<');
-  // After a reload the message is there first. Its "Placed" may be long out of date.
-  expect(show(parts, { orders: null })).not.toMatch(/Placed<|Cancel order/);
-  const orders: OrderView[] = [{ ...order, status: 'OUT_FOR_DELIVERY', can_cancel: false }];
-  const later = show(parts, { orders });
-  expect(later).toContain('role="status">On the way<');
-  expect(later).not.toContain('Cancel order');
+describe('an order in the chat', () => {
+  it('is the live order, not the one from when the message was written', () => {
+    const parts = [call('place_order', succeeded(order))];
+    expect(show(parts)).toContain('role="status">Placed<');
+    // After a reload the message is there first. Its "Placed" may be long out of date.
+    expect(show(parts, { orders: null })).not.toMatch(/Placed<|Cancel order/);
+    const later = show(parts, { orders: [{ ...order, status: 'OUT_FOR_DELIVERY', can_cancel: false }] });
+    expect(later).toContain('role="status">On the way<');
+    expect(later).not.toContain('Cancel order');
+  });
+
+  it('says that time is sped up, while it is on its way', () => {
+    const card = (status: OrderView['status']) => show([call('track_order', succeeded({ ...order, status }))]);
+    expect(card('PREPARING')).toContain('Sped up for this demo');
+    expect(card('DELIVERED')).not.toContain('Sped up');
+    expect(card('CANCELLED')).not.toContain('Sped up');
+  });
 });
 
 describe('text from Genie', () => {
