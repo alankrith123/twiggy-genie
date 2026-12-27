@@ -16,6 +16,7 @@ import { asksToCancel, isClearYes, pendingConfirmation } from '../../shared/cons
 import { CartView } from '../../shared/schemas';
 import type { ModelFactory } from './model';
 import { GENIE_PROMPT, describeContext } from './prompt';
+import { forgiving } from './tools';
 
 /**
  * One turn of Genie. It reaches the shop only through MCP, with the user's own token, exactly like an
@@ -44,7 +45,10 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
   });
 
   try {
-    const [tools, cartResult] = await Promise.all([mcp.tools(), mcp.callTool({ name: 'view_cart' })]);
+    const [tools, cartResult] = await Promise.all([
+      mcp.tools().then(forgiving),
+      mcp.callTool({ name: 'view_cart' }),
+    ]);
     const said = [...turn.history, turn.message].filter((m) => m.role === 'user').map(textOf);
     const latest = said.at(-1) ?? '';
     const pending = pendingConfirmation(turn.history);

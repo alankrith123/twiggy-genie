@@ -15,6 +15,8 @@ export interface Seen {
   /** Every confirmation id in sight, latest last. A badly behaved model would try these. */
   allIds: string[];
   toolChoice: string | undefined;
+  /** The input schema of each tool, as the model gets it. */
+  schemas: Record<string, any>;
 }
 export type Script = (Step | ((seen: Seen) => Step))[];
 
@@ -33,6 +35,7 @@ export function scriptedModel(script: Script) {
           approvedId: /Call place_order with confirmation_id (conf_[\w-]+)/.exec(prompt)?.[1],
           allIds: [...prompt.matchAll(/conf_[\w-]+/g)].map((match) => match[0]),
           toolChoice: options.toolChoice?.type,
+          schemas: Object.fromEntries((options.tools ?? []).map((t) => [t.name, 'inputSchema' in t && t.inputSchema])),
         };
         seen.push(now);
         const next = queue.shift() ?? { text: '(end of script)' };

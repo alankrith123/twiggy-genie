@@ -96,6 +96,36 @@ describe('a normal order', () => {
   });
 });
 
+describe('slips in tool calls', () => {
+  it('gives the model a schema that allows what it really writes, because Groq refuses anything else', async () => {
+    const chat = await talk([{ text: 'Hi!' }]);
+    await chat.say('hi');
+    const { search_restaurants: search, add_to_cart: add, place_order: place } = chat.model.seen[0]!.schemas;
+    expect(search.properties.max_price.type).toEqual(['number', 'string', 'null']);
+    expect(search.properties.exclude_allergens).toMatchObject({ type: ['array', 'string', 'null'], items: { type: 'string' } });
+    expect(search.properties.cuisine.type).toEqual(['string', 'null']);
+    expect(search.properties.cuisine).not.toHaveProperty('enum');
+    expect(search.properties.cuisine.description).toContain('One of: South Indian, North Indian');
+    expect(add.properties.dish_id.type).toBe('string');
+    expect(add.required).toEqual(['dish_id']);
+    expect(place).toMatchObject({ required: ['confirmation_id'], properties: { confirmation_id: { type: 'string' } } });
+  });
+
+  it('understands nulls, numbers as text and a cuisine in lower case', async () => {
+    const chat = await talk([
+      {
+        tool: 'search_restaurants',
+        input: { query: 'dosa', cuisine: 'south indian', max_price: '400', diet: null, max_eta_minutes: null, sort: null },
+      },
+      { tool: 'add_to_cart', input: { dish_id: 'D0001', quantity: '2', mode: null, exclude_allergens: null } },
+      { text: 'Two dosas are in your cart.' },
+    ]);
+    const reply = await chat.say('two dosas under 400');
+    expect(reply.calls.map((call: any) => call.output.isError ?? false)).toEqual([false, false]);
+    expect((await chat.cart()).items).toMatchObject([{ dish_id: 'D0001', quantity: 2 }]);
+  });
+});
+
 describe('when the model misbehaves, the code still stops it', () => {
   it('cannot order in the same turn as the preview', async () => {
     const chat = await talk([...ORDER_DOSA.slice(0, 3), placeWith('newest'), { text: 'Shall I place it?' }]);
