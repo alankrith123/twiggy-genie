@@ -158,11 +158,22 @@ function lenient<T extends z.ZodRawShape>(
   }, z.object(shape));
 }
 
-function rename(input: Record<string, unknown>, from: string, to: string) {
-  if (input[to] === undefined && input[from] !== undefined) input[to] = input[from];
+function rename(input: Record<string, unknown>, from: string | string[], to: string) {
+  for (const name of [from].flat()) {
+    if (input[to] === undefined && input[name] !== undefined) input[to] = input[name];
+  }
 }
 
+/**
+ * Other names for our limits, as people's own clients send them. Zod drops a name it does not know, so
+ * without this "allergens" in a search would do nothing, and nobody would hear about it.
+ */
+const PRICE_NAMES = ['budget', 'max_budget', 'price_max'];
+const TIME_NAMES = ['max_eta', 'max_eta_min', 'max_delivery_minutes', 'max_delivery_time', 'max_minutes'];
+const ALLERGEN_NAMES = ['allergens', 'allergies', 'avoid_allergens'];
+
 function tidyLimits(input: Record<string, unknown>) {
+  rename(input, ALLERGEN_NAMES, 'exclude_allergens');
   if (typeof input.exclude_allergens === 'string') input.exclude_allergens = [input.exclude_allergens];
   if (typeof input.diet === 'string') input.diet = parseDiet(input.diet) ?? input.diet;
 }
@@ -212,7 +223,9 @@ export const SearchInput = lenient(
   },
   (input) => {
     tidyLimits(input);
-    if (input.veg === true || input.veg_only === true) input.diet ??= 'veg';
+    rename(input, [...PRICE_NAMES, 'max_total'], 'max_price');
+    rename(input, TIME_NAMES, 'max_eta_minutes');
+    if ([input.veg, input.veg_only, input.is_veg, input.vegetarian].includes(true)) input.diet ??= 'veg';
     if (typeof input.cuisine === 'string') {
       const asked = words(input.cuisine);
       const known = CUISINES.find((name) => words(name) === asked);
@@ -226,7 +239,10 @@ export type SearchInput = z.infer<typeof SearchInput>;
 
 export const MenuInput = lenient(
   { restaurant_id: z.string().trim().describe('From search_restaurants, e.g. R001'), ...dishFilters },
-  (input) => rename(input, 'id', 'restaurant_id'),
+  (input) => {
+    rename(input, 'id', 'restaurant_id');
+    rename(input, PRICE_NAMES, 'max_price');
+  },
 );
 export type MenuInput = z.infer<typeof MenuInput>;
 
@@ -254,7 +270,7 @@ export const AddToCartInput = lenient(
   },
   (input) => {
     tidyLimits(input);
-    rename(input, 'id', 'dish_id');
+    rename(input, ['id', 'item_id'], 'dish_id');
     rename(input, 'qty', 'quantity');
   },
 );
@@ -269,7 +285,10 @@ export const PreviewInput = lenient(
       .describe('The most the user said they would pay for this order, e.g. 300 for "under 300"'),
     ...limits,
   },
-  tidyLimits,
+  (input) => {
+    tidyLimits(input);
+    rename(input, [...PRICE_NAMES, 'max_price'], 'max_total');
+  },
 );
 export type PreviewInput = z.infer<typeof PreviewInput>;
 

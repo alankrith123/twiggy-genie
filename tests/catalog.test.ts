@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dietAllowsRaw, rawDishes, rawRestaurant, rawRestaurants } from '../evals/dataset';
 import { CITIES, CUISINES, DIETS, type City, type Diet } from '../src/shared/domain';
-import { MenuInput, SearchInput, SearchResult } from '../src/shared/schemas';
+import { AddToCartInput, MenuInput, PreviewInput, SearchInput, SearchResult } from '../src/shared/schemas';
 import { getMenu, search } from '../src/server/services/catalog';
 import { createWorld, refusal, type World } from './helpers/world';
 
@@ -168,11 +168,28 @@ describe('sloppy input from models', () => {
     ['a cuisine we do not have becomes search words', { cuisine: 'Italian' }, { query: 'italian' }],
     ['one allergen instead of a list', { exclude_allergens: 'peanuts' }, { exclude_allergens: ['peanuts'] }],
     ['veg: true', { veg: true }, { diet: 'veg' }],
+    [
+      'other names for our limits',
+      { budget: 200, max_eta: 30, allergens: ['peanut'], is_veg: true },
+      { max_price: 200, max_eta_minutes: 30, exclude_allergens: ['peanut'], diet: 'veg' },
+    ],
+    ['our own name counts when both are there', { max_price: 200, budget: 500 }, { max_price: 200 }],
   ])('%s', (_, input, expected) => {
     const parsed = Object.fromEntries(
       Object.entries(SearchInput.parse(input)).filter(([, value]) => value !== undefined),
     );
     expect(parsed).toEqual(expected);
+  });
+
+  it('keeps a limit that came under another name in the cart and the preview too', () => {
+    expect(AddToCartInput.parse({ item_id: 'D0001', allergens: 'peanut' })).toMatchObject({
+      dish_id: 'D0001',
+      exclude_allergens: ['peanut'],
+    });
+    expect(PreviewInput.parse({ budget: 300, allergies: ['soy'] })).toEqual({
+      max_total: 300,
+      exclude_allergens: ['soy'],
+    });
   });
 
   it('reads diet, spice and negations inside the query', async () => {
