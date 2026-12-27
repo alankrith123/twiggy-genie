@@ -179,7 +179,8 @@ function searchWords(input: Input): string {
     what,
     diet && String(diet),
     Number(min_spice) >= 3 && 'spicy',
-    max_spice !== undefined && Number(max_spice) <= 2 && 'mild',
+    // 0 counts as an answer here. The null or "" a model writes for "no limit" does not.
+    max_spice != null && max_spice !== '' && Number(max_spice) <= 2 && 'mild',
     max_price && `up to ${rupees(Number(max_price))}`,
     max_eta_minutes && `within ${max_eta_minutes} min`,
     min_rating && `rated ${min_rating}+`,

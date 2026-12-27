@@ -108,6 +108,14 @@ describe('the tool trace', () => {
     expect(html).toContain('12 dishes fit, 3 kept out for your diet or allergies');
   });
 
+  it('leaves out a filter the model sent empty', () => {
+    const titleFor = (input: object) =>
+      show([call('search_restaurants', succeeded({ match_count: 1, blocked: [] }), input)]);
+    expect(titleFor({ min_spice: 3, max_spice: null, max_price: null })).toContain('Searched for dishes, spicy<');
+    expect(titleFor({ min_spice: '', max_spice: '' })).toContain('Searched for dishes<');
+    expect(titleFor({ max_spice: 0 })).toContain('Searched for dishes, mild<');
+  });
+
   it('shows what the rules stopped', () => {
     const allergic = show([
       call('add_to_cart', refused({ error: 'ALLERGEN_CONFLICT', message: 'Lemon Rice contains peanut (allergy). Offer.' })),
