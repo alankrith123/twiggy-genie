@@ -390,6 +390,10 @@ select {
   min-height: 100dvh;
 }
 
+.home > .splash {
+  min-height: 0;
+}
+
 .auth {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1153,7 +1157,8 @@ pre {
     right: 0.75rem;
   }
 
-  .panel.open > section:first-of-type > header {
+  .panel.open > section:first-of-type > header,
+  .panel.open > .error {
     padding-right: 3rem;
   }
 }

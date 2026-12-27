@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { textOf, type GenieMessage } from '../../shared/chat';
 import { rupees } from '../../shared/domain';
 import type { ProfileView } from '../../shared/schemas';
-import { api } from '../api';
+import { api, messageOf } from '../api';
 import { useShop, type Shop } from '../useShop';
 import { CartPanel } from './CartPanel';
 import { Chat } from './Chat';
@@ -28,14 +28,17 @@ const newConversation = (): Conversation => ({ id: crypto.randomUUID(), messages
 export function Home({ me, onProfile, onLogOut }: Props) {
   const shop = useShop();
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [problem, setProblem] = useState('');
   const [dialog, setDialog] = useState<'profile' | 'connect' | null>(null);
 
-  useEffect(() => {
+  const loadChat = useCallback(() => {
+    setProblem('');
     api.chat().then(
       ({ id, messages }) => setConversation(id ? { id, messages } : newConversation()),
-      () => setConversation(newConversation()),
+      (error: unknown) => setProblem(messageOf(error)),
     );
   }, []);
+  useEffect(loadChat, [loadChat]);
 
   return (
     <div className="home">
@@ -58,6 +61,14 @@ export function Home({ me, onProfile, onLogOut }: Props) {
         </nav>
       </header>
       {conversation && <Conversation key={conversation.id} start={conversation} me={me} shop={shop} />}
+      {!conversation && problem && (
+        <main className="splash">
+          <p role="alert">{problem}</p>
+          <button className="button" onClick={loadChat}>
+            Try again
+          </button>
+        </main>
+      )}
 
       {dialog === 'profile' && (
         <ProfileDialog me={me} onSaved={onProfile} onClose={() => setDialog(null)} onLogOut={onLogOut} />

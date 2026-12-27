@@ -20,18 +20,25 @@ export class ApiError extends Error {
   }
 }
 
+/** The server stops waiting for its database sooner than this, so its own answer comes first if it can. */
+export const GIVE_UP_AFTER_MS = 15_000;
+
 /** Every reply is checked against the schema the server uses, so a mismatch shows up here at once. */
 async function request<T>(method: string, path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
+      signal: AbortSignal.timeout(GIVE_UP_AFTER_MS),
       ...(body !== undefined && {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
     });
-  } catch {
+  } catch (error) {
+    if ((error as Error).name === 'TimeoutError') {
+      throw new ApiError(0, 'TIMEOUT', 'Twiggy is taking too long to answer. Please try again.');
+    }
     throw new ApiError(0, 'OFFLINE', 'Could not reach Twiggy. Check your connection and try again.');
   }
   const data = await response.json().catch(() => null);

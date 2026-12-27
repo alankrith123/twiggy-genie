@@ -18,7 +18,7 @@ interface Props {
 
 /** The live cart, orders on their way, and past orders. A sheet from the bottom on small screens. */
 export function CartPanel({ shop, busy, open, onClose, onSay }: Props) {
-  const { cart } = shop;
+  const { cart, failed } = shop;
   const orders = shop.orders ?? [];
   const active = orders.filter((order) => order.status !== 'DELIVERED' && order.status !== 'CANCELLED');
   const past = orders.filter((order) => !active.includes(order));
@@ -29,6 +29,14 @@ export function CartPanel({ shop, busy, open, onClose, onSay }: Props) {
         <Icon name="close" />
       </button>
       {cart && <Cart cart={cart} busy={busy} onCart={shop.setCart} onSay={onSay} />}
+      {failed && !(cart && shop.orders) && (
+        <p className="error" role="alert">
+          Could not load your cart and orders.{' '}
+          <button className="link" onClick={shop.reload}>
+            Try again
+          </button>
+        </p>
+      )}
       {active.length > 0 && (
         <section>
           <h2>On its way</h2>

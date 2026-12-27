@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GenieMessage } from '../src/shared/chat';
 import { isClearYes, pendingConfirmation } from '../src/shared/consent';
+import { GIVE_UP_AFTER_MS, api, messageOf } from '../src/web/api';
 import { SignUpInput, type CartView, type OrderView, type PreviewView } from '../src/shared/schemas';
 import { newGuest } from '../src/web/components/AuthScreen';
 import { Message } from '../src/web/components/Message';
@@ -186,6 +187,26 @@ describe('text from Genie', () => {
     const out = html('**<img src=x onerror=alert(1)>** [click](javascript:alert(1))');
     expect(out).not.toMatch(/<(?:img|a)\b/);
     expect(out).toContain('&lt;img');
+  });
+});
+
+describe('a request from the page', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gives up when the server does not answer in time, and says what to do', async () => {
+    const never = vi.fn(
+      (_url: string, { signal }: RequestInit) =>
+        new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason))),
+    );
+    vi.stubGlobal('fetch', never);
+    const timer = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timer.signal);
+
+    const answer = api.cart().catch(messageOf);
+    expect(timeout).toHaveBeenCalledWith(GIVE_UP_AFTER_MS);
+    timer.abort(new DOMException('Too slow', 'TimeoutError'));
+    expect(await answer).toBe('Twiggy is taking too long to answer. Please try again.');
+    timeout.mockRestore();
   });
 });
 
