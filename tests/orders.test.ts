@@ -20,6 +20,13 @@ const preview = (user: User, input = {}) => previewOrder(world.ctx, user, input)
 const place = (user: User, id: string) => placeOrder(world.ctx, user, id);
 const orderCount = async (user: User) => (await listOrders(world.ctx, user)).length;
 
+/** Something to wait for until someone opens it. */
+function gate() {
+  let open = () => {};
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  return { open, opened };
+}
+
 /** A user with one Mysore Masala Dosa (₹343) in the cart. */
 async function userWithCart(quantity = 1) {
   const user = await world.user();
@@ -346,6 +353,38 @@ describe('order lifecycle', () => {
     const error = await refusal(cancelOrder(world.ctx, user, second.order_id));
     expect(error.code).toBe('TOO_LATE_TO_CANCEL');
     expect(error.message).toContain('preparing');
+  });
+
+  it('is not held up by a copy of the app that was paused in the middle of a change', async () => {
+    const world = await createWorld({ stalledAfterMs: 1000 });
+    const user = await world.user();
+    await addToCart(world.ctx, user, AddToCartInput.parse({ dish_id: 'D0001' }));
+    const { confirmation_id } = await previewOrder(world.ctx, user, {});
+    const { order_id } = await placeOrder(world.ctx, user, confirmation_id);
+    world.wait(world.ctx.pace.acceptMs);
+
+    const [locked, resumed] = [gate(), gate()];
+    const change = world.ctx.db.transaction(async (tx) => {
+      await tx.update(orders).set({ total: 1 }).where(eq(orders.id, order_id));
+      locked.open();
+      await resumed.opened;
+      await tx.update(orders).set({ total: 2 }).where(eq(orders.id, order_id));
+    });
+    await locked.opened;
+
+    // Starting up does not wait for the lock, and reading the order gets it back from the paused copy.
+    const from = Date.now();
+    const simulator = await startSimulator(world.ctx);
+    expect(Date.now() - from).toBeLessThan(800);
+    expect(await trackOrder(world.ctx, user, order_id)).toMatchObject({ status: 'ACCEPTED', total: 343 });
+    expect(Date.now() - from).toBeLessThan(4000);
+
+    // The paused copy wakes up to an error, and nothing of its change is kept.
+    resumed.open();
+    await expect(change).rejects.toThrow();
+    expect(await trackOrder(world.ctx, user, order_id)).toMatchObject({ total: 343 });
+    simulator.stop();
+    await world.close();
   });
 
   it('is driven by the simulator with nobody asking, and survives a restart', async () => {

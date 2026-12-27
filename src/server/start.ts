@@ -7,13 +7,16 @@ import { EventBus } from './services/events';
 import { startSimulator } from './services/lifecycle';
 import { deleteOldEvalUsers } from './services/users';
 
-/** What the app needs before its first request, on any host. */
-export async function start() {
+/**
+ * What the app needs before its first request, on any host. The simulator needs a host that keeps
+ * running; without it, an order moves on when someone reads or watches it.
+ */
+export async function start({ simulator: withSimulator }: { simulator: boolean }) {
   const database = await openDb(env.DATABASE_URL);
   await seedCatalogue(database.db);
 
   const ctx: Ctx = { db: database.db, bus: new EventBus(), now: () => new Date(), pace: DEMO_PACE };
-  const simulator = await startSimulator(ctx);
+  const simulator = withSimulator ? await startSimulator(ctx) : null;
   // The first visitor does not wait for the cleaning up.
   void deleteOldEvalUsers(ctx).catch((error) => console.warn('Could not delete old test users:', error));
 
@@ -24,7 +27,7 @@ export async function start() {
     ctx,
     models,
     async stop() {
-      simulator.stop();
+      simulator?.stop();
       await database.close();
     },
   };

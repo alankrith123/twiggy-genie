@@ -77,7 +77,8 @@ Delivery time is preparation plus travel, at 3 minutes a kilometre from the user
 
 Vercel serves the built pages. Everything else is one function: `api/index.js` runs `src/server/vercel.ts`, the same app as `src/server/index.ts` without a port of its own. Vercel can put it to sleep, run several copies and cut a response off after five minutes. So nothing important may live only in memory:
 
-- **Orders move on when they are read**, because timers stop while the app sleeps.
+- **Orders move on when they are read or watched.** There are no timers on Vercel, because they stop while the app sleeps.
+- **A transaction cannot stall.** On the first night Vercel paused a copy in the middle of one. Its lock on an order kept every new copy from starting, and the site hung for five minutes. Now Postgres ends any transaction that sits still for five seconds, and starting up waits for no order.
 - **Live updates come from the database.** News of a change stays inside the copy that made it: of 8 cart changes made at once on the live site, an open page first heard only 2. Now each page's event stream also reads the database every two seconds, in `src/server/services/watch.ts`.
 - **A stream ends after four minutes.** The page connects again by itself and catches up.
 - **A page listens only while someone is using it.** An open stream uses up the free hours of the server and the database, so it closes when the tab is hidden or left alone for ten minutes.

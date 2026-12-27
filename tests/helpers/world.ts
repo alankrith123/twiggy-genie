@@ -8,8 +8,8 @@ import { EventBus } from '../../src/server/services/events';
 import { openTestDb } from './db';
 
 /** Services on a fresh database, with a clock the test controls. */
-export async function createWorld() {
-  const { db, close } = await openTestDb();
+export async function createWorld(options?: Parameters<typeof openTestDb>[0]) {
+  const { db, close } = await openTestDb(options);
   let time = Date.now();
   const ctx: Ctx = { db, bus: new EventBus(), now: () => new Date(time), pace: DEMO_PACE };
   const events: (UserEvent & { userId: string })[] = [];

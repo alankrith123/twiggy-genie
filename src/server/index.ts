@@ -3,7 +3,7 @@ import { env, isProduction } from './env';
 import { start } from './start';
 import { serveWeb } from './web';
 
-const { ctx, models, stop } = await start();
+const { ctx, models, stop } = await start({ simulator: true });
 const app = createApp({ ctx, models, production: isProduction, web: await serveWeb(isProduction) });
 const server = app.listen(env.PORT, () => {
   console.log(`Twiggy Genie is running at http://localhost:${env.PORT}`);
