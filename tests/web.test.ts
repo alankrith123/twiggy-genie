@@ -45,7 +45,7 @@ function call(toolName: string, output: unknown, input: object = {}) {
   return { type: 'dynamic-tool', toolName, toolCallId: toolName, state: 'output-available', input, output };
 }
 
-function show(parts: object[], { now = cart, orders = [] }: { now?: CartView; orders?: OrderView[] } = {}): string {
+function show(parts: object[], { now = cart, orders = [] }: { now?: CartView; orders?: OrderView[] | null } = {}): string {
   const message = { id: 'm', role: 'assistant', parts } as GenieMessage;
   const pending = pendingConfirmation([message]);
   return renderToStaticMarkup(createElement(Message, { message, pending, cart: now, orders, onSay: () => {} }));
@@ -143,6 +143,8 @@ it('shows the live order, not the one from when the message was written', () => 
   };
   const parts = [call('place_order', succeeded(order))];
   expect(show(parts)).toContain('role="status">Placed<');
+  // After a reload the message is there first. Its "Placed" may be long out of date.
+  expect(show(parts, { orders: null })).not.toMatch(/Placed<|Cancel order/);
   const orders: OrderView[] = [{ ...order, status: 'OUT_FOR_DELIVERY', can_cancel: false }];
   const later = show(parts, { orders });
   expect(later).toContain('role="status">On the way<');

@@ -12,7 +12,7 @@ interface Props {
   /** The confirmation a yes would answer now, if it was asked for in this message. */
   pending: string | undefined;
   cart: CartView | null;
-  orders: OrderView[];
+  orders: OrderView[] | null;
   onSay(text: string): void;
 }
 
@@ -49,7 +49,7 @@ export const Message = memo(function Message({ message, pending, cart, orders, o
       {card?.type === 'second' && (
         <SecondAskCard ask={card.ask} waiting={pending === card.ask.confirmation_id} onSay={onSay} />
       )}
-      {card?.type === 'order' && (
+      {card?.type === 'order' && orders && (
         // The live copy when there is one, so the card in the chat moves along with the delivery.
         <OrderCard order={orders.find((order) => order.order_id === card.order.order_id) ?? card.order} />
       )}

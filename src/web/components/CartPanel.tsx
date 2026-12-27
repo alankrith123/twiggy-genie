@@ -18,7 +18,8 @@ interface Props {
 
 /** The live cart, orders on their way, and past orders. A sheet from the bottom on small screens. */
 export function CartPanel({ shop, busy, open, onClose, onSay }: Props) {
-  const { cart, orders } = shop;
+  const { cart } = shop;
+  const orders = shop.orders ?? [];
   const active = orders.filter((order) => order.status !== 'DELIVERED' && order.status !== 'CANCELLED');
   const past = orders.filter((order) => !active.includes(order));
 

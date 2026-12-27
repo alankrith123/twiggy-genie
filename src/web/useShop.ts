@@ -7,9 +7,9 @@ const RETRY_MS = 5_000;
 
 export interface Shop {
   cart: CartView | null;
-  orders: OrderView[];
+  /** Null until they are loaded. Until then a status in an old message may be out of date. */
+  orders: OrderView[] | null;
   setCart(cart: CartView): void;
-  refreshOrders(): Promise<void>;
 }
 
 /**
@@ -18,7 +18,7 @@ export interface Shop {
  */
 export function useShop(): Shop {
   const [cart, setCart] = useState<CartView | null>(null);
-  const [orders, setOrders] = useState<OrderView[]>([]);
+  const [orders, setOrders] = useState<OrderView[] | null>(null);
 
   const refreshCart = useCallback(async () => setCart(await api.cart()), []);
   const refreshOrders = useCallback(async () => setOrders(await api.orders()), []);
@@ -50,5 +50,5 @@ export function useShop(): Shop {
     });
   }, [refreshCart, refreshOrders]);
 
-  return { cart, orders, setCart, refreshOrders };
+  return { cart, orders, setCart };
 }
