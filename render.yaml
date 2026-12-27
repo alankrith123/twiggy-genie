@@ -1,0 +1,19 @@
+# One service for everything: the API, /mcp, Genie and the web app.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: free
+    region: singapore # next to the Neon database
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz # does not touch the database, so Neon can sleep
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: DATABASE_URL # Neon's pooled connection string
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
