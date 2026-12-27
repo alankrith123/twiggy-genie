@@ -424,7 +424,6 @@ select {
 .auth-pitch ul {
   display: grid;
   gap: 0.4rem;
-  margin-bottom: auto;
 }
 
 .auth-pitch li {
@@ -435,6 +434,24 @@ select {
 .auth-pitch li::before {
   content: '✓';
   color: #ffc542;
+}
+
+.try {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  max-width: 44ch;
+  margin-bottom: auto;
+}
+
+.try .button {
+  color: #17211b;
+  background: #ffc542;
+  border-color: transparent;
+}
+
+.try small {
+  color: inherit;
 }
 
 .auth-form {

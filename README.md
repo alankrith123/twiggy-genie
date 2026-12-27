@@ -14,6 +14,10 @@ The chat uses a free model plan with 100 calls a day, which is about 16 orders. 
 
 ## Test login
 
+The quickest way in is **Try it without signing up** on the start page. It gives you a new test account of your own.
+
+There is also a shared login:
+
 | Email | Password | Profile |
 |---|---|---|
 | `demo@twiggy.example` | `genie-demo-2026` | vegetarian, allergic to peanuts, ₹500 budget, Bengaluru |

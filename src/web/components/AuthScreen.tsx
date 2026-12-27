@@ -1,10 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import type { ProfileInput, ProfileView } from '../../shared/schemas';
+import { DEFAULT_BUDGET, rupees } from '../../shared/domain';
+import type { ProfileInput, ProfileView, SignUpInput } from '../../shared/schemas';
 import { api, messageOf } from '../api';
 import { EMPTY_PROFILE, ProfileFields } from './ProfileFields';
 import { Logo } from './ui';
 
-export function AuthScreen({ onDone }: { onDone(me: ProfileView): void }) {
+interface Props {
+  onDone(me: ProfileView): void;
+}
+
+export function AuthScreen({ onDone }: Props) {
   const [isNew, setIsNew] = useState(true);
   const [profile, setProfile] = useState<ProfileInput>(EMPTY_PROFILE);
   const [error, setError] = useState('');
@@ -40,6 +45,7 @@ export function AuthScreen({ onDone }: { onDone(me: ProfileView): void }) {
           <li>Nothing is bought until you say yes to the exact total</li>
           <li>Works here, or from Claude, Cursor and other assistants</li>
         </ul>
+        <TryIt onDone={onDone} />
       </section>
 
       <form className="auth-form" onSubmit={submit}>
@@ -86,5 +92,49 @@ export function AuthScreen({ onDone }: { onDone(me: ProfileView): void }) {
         </button>
       </form>
     </main>
+  );
+}
+
+/** For someone who only wants to look. Each gets a new account, so nobody shares a cart with a stranger. */
+export function newGuest(): SignUpInput {
+  return {
+    ...EMPTY_PROFILE,
+    allergens: ['peanut'],
+    name: 'Guest',
+    email: `guest-${crypto.randomUUID().slice(0, 8)}@twiggy.example`,
+    password: crypto.randomUUID(),
+  };
+}
+
+function TryIt({ onDone }: Props) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function start() {
+    setBusy(true);
+    setError('');
+    try {
+      onDone(await api.signUp(newGuest()));
+    } catch (failure) {
+      setError(messageOf(failure));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="try">
+      <button className="button" disabled={busy} onClick={start}>
+        {busy ? 'One moment…' : 'Try it without signing up'}
+      </button>
+      <small>
+        Your own test account, until you log out: vegetarian, allergic to peanuts, {rupees(DEFAULT_BUDGET)} budget, in
+        Bengaluru. You can change all of that.
+      </small>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

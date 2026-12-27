@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GenieMessage } from '../src/shared/chat';
 import { isClearYes, pendingConfirmation } from '../src/shared/consent';
-import type { CartView, OrderView, PreviewView } from '../src/shared/schemas';
+import { SignUpInput, type CartView, type OrderView, type PreviewView } from '../src/shared/schemas';
+import { newGuest } from '../src/web/components/AuthScreen';
 import { Message } from '../src/web/components/Message';
 import { YES, YES_AGAIN } from '../src/web/components/PreviewCard';
 import { RichText } from '../src/web/format';
@@ -62,6 +63,15 @@ function show(parts: object[], { now = cart, orders = [] }: { now?: CartView; or
   const pending = pendingConfirmation([message]);
   return renderToStaticMarkup(createElement(Message, { message, pending, cart: now, orders, onSay: () => {} }));
 }
+
+it('lets a visitor in with an account of their own', () => {
+  const [one, two] = [newGuest(), newGuest()];
+  // The server takes it as it is, and it is the example on the start page.
+  expect(SignUpInput.parse(one)).toEqual(one);
+  expect(one).toMatchObject({ diet: 'veg', allergens: ['peanut'], budget: 500, city: 'Bengaluru' });
+  expect(one.email).not.toBe(two.email);
+  expect(one.password).not.toBe(two.password);
+});
 
 describe('the yes button', () => {
   it('says something the server accepts as a yes', () => {
