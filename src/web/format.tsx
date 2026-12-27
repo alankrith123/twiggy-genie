@@ -1,0 +1,70 @@
+import { Fragment, type ReactNode } from 'react';
+import type { OrderStatus } from '../shared/domain';
+
+/** Turning data into words and simple markup. */
+
+export const STATUS_LABELS: Record<OrderStatus, string> = {
+  PLACED: 'Placed',
+  ACCEPTED: 'Accepted',
+  PREPARING: 'Cooking',
+  OUT_FOR_DELIVERY: 'On the way',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+};
+
+const SPICE = ['No spice', 'Mild', 'A little spicy', 'Spicy', 'Very spicy', 'Extremely spicy'];
+
+export function spiceLabel(level: number): string {
+  return SPICE[level] ?? '';
+}
+
+export function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/**
+ * Paragraphs, bullet lists and **bold**, which is all Genie writes. Everything stays text inside React
+ * elements, so nothing in a reply or a restaurant name can become markup.
+ */
+export function RichText({ text }: { text: string }) {
+  return text
+    .trim()
+    .split(/\n{2,}/)
+    .map((block, index) => <Fragment key={index}>{renderBlock(block)}</Fragment>);
+}
+
+const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/;
+
+function renderBlock(block: string): ReactNode {
+  const lines = block.split('\n').filter((line) => line.trim());
+  const groups: { bullets: boolean; lines: string[] }[] = [];
+  for (const line of lines) {
+    const bullets = BULLET.test(line);
+    const last = groups.at(-1);
+    if (last?.bullets === bullets) last.lines.push(line);
+    else groups.push({ bullets, lines: [line] });
+  }
+  return groups.map((group, index) =>
+    group.bullets ? (
+      <ul key={index}>
+        {group.lines.map((line, item) => (
+          <li key={item}>{withBold(line.replace(BULLET, ''))}</li>
+        ))}
+      </ul>
+    ) : (
+      <p key={index}>
+        {group.lines.map((line, item) => (
+          <Fragment key={item}>
+            {item > 0 && <br />}
+            {withBold(line)}
+          </Fragment>
+        ))}
+      </p>
+    ),
+  );
+}
+
+function withBold(line: string): ReactNode {
+  // With a capture group, split puts the bold parts at the odd positions.
+  return line.split(/\*\*(.+?)\*\*/g).map((part, index) => (index % 2 ? <b key={index}>{part}</b> : part));
+}

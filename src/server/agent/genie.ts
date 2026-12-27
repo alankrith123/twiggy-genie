@@ -11,8 +11,9 @@ import {
   type UIMessageChunk,
 } from 'ai';
 import { allergensToAvoid, statedDiet } from '../../shared/avoid';
+import { readToolOutput, textOf, type GenieMessage } from '../../shared/chat';
+import { asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
 import { CartView } from '../../shared/schemas';
-import { asksToCancel, isClearYes, pendingConfirmation, readToolOutput } from './consent';
 import type { ModelFactory } from './model';
 import { GENIE_PROMPT, describeContext } from './prompt';
 
@@ -29,18 +30,6 @@ export interface TurnInput {
   history: UIMessage[];
   message: UIMessage;
   onEnd(messages: UIMessage[]): Promise<void>;
-}
-
-/** Sent with each reply. The evals read cost and speed from it. */
-export interface TurnMetadata {
-  model?: string;
-  ms?: number;
-  /** Part of `ms` that was spent waiting for the provider's rate limit. */
-  waited_ms?: number;
-  steps?: number;
-  input_tokens?: number;
-  cached_tokens?: number;
-  output_tokens?: number;
 }
 
 const MAX_STEPS = 8;
@@ -118,9 +107,9 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
       providerOptions: { groq: { reasoningEffort: 'low', parallelToolCalls: false } },
     });
 
-    return toUIMessageStream<typeof tools, UIMessage<TurnMetadata>>({
+    return toUIMessageStream<typeof tools, GenieMessage>({
       stream: result.stream,
-      originalMessages: [...turn.history, turn.message] as UIMessage<TurnMetadata>[],
+      originalMessages: [...turn.history, turn.message] as GenieMessage[],
       generateMessageId: createIdGenerator({ prefix: 'msg', size: 16 }),
       sendReasoning: false,
       messageMetadata: ({ part }) =>
@@ -163,10 +152,6 @@ function rememberLimits(said: string[]) {
     };
   };
   return { search_restaurants: apply, add_to_cart: apply };
-}
-
-export function textOf(message: UIMessage): string {
-  return message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
 }
 
 function tokensOf(usage: LanguageModelUsage) {

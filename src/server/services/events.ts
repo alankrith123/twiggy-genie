@@ -1,7 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { OrderStatus } from '../../shared/domain';
-
-export type UserEvent = { type: 'cart' } | { type: 'order'; order_id: string; status: OrderStatus };
+import type { UserEvent } from '../../shared/schemas';
 
 type Listener = (event: UserEvent, userId: string) => void;
 

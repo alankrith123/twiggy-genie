@@ -1,3 +1,4 @@
+import type { RuleCode } from '../../shared/domain';
 import type { Db } from '../db/client';
 import type { EventBus } from './events';
 
@@ -21,26 +22,6 @@ export interface Pace {
 
 /** A normal order takes about three minutes, so a demo can watch it arrive. */
 export const DEMO_PACE: Pace = { acceptMs: 10_000, startCookingMs: 80_000, msPerMinute: 2_000 };
-
-export type RuleCode =
-  | 'DISH_NOT_FOUND'
-  | 'RESTAURANT_NOT_FOUND'
-  | 'ALLERGEN_CONFLICT'
-  | 'DIET_CONFLICT'
-  | 'RESTAURANT_CLOSED'
-  | 'OUT_OF_DELIVERY_AREA'
-  | 'DIFFERENT_RESTAURANT'
-  | 'NOT_IN_CART'
-  | 'QUANTITY_LIMIT'
-  | 'CART_EMPTY'
-  | 'OVER_LIMIT'
-  | 'CONFIRMATION_INVALID'
-  | 'CONFIRMATION_EXPIRED'
-  | 'CONFIRMATION_USED'
-  | 'CART_CHANGED'
-  | 'SECOND_CONFIRMATION_REQUIRED'
-  | 'ORDER_NOT_FOUND'
-  | 'TOO_LATE_TO_CANCEL';
 
 /** A request the rules do not allow. The message is written to be shown to the user. */
 export class RuleError extends Error {

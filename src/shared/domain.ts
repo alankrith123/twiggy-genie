@@ -42,6 +42,27 @@ export const ORDER_STATUSES = [
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+/** Why the server said no. The same codes reach every client: the web app, Genie and outside assistants. */
+export type RuleCode =
+  | 'DISH_NOT_FOUND'
+  | 'RESTAURANT_NOT_FOUND'
+  | 'ALLERGEN_CONFLICT'
+  | 'DIET_CONFLICT'
+  | 'RESTAURANT_CLOSED'
+  | 'OUT_OF_DELIVERY_AREA'
+  | 'DIFFERENT_RESTAURANT'
+  | 'NOT_IN_CART'
+  | 'QUANTITY_LIMIT'
+  | 'CART_EMPTY'
+  | 'OVER_LIMIT'
+  | 'CONFIRMATION_INVALID'
+  | 'CONFIRMATION_EXPIRED'
+  | 'CONFIRMATION_USED'
+  | 'CART_CHANGED'
+  | 'SECOND_CONFIRMATION_REQUIRED'
+  | 'ORDER_NOT_FOUND'
+  | 'TOO_LATE_TO_CANCEL';
+
 /** Above this total, one "yes" is not enough. */
 export const SECOND_CONFIRMATION_ABOVE = 2000;
 

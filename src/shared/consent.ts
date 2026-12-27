@@ -1,9 +1,12 @@
 import { getToolName, isToolUIPart, type UIMessage } from 'ai';
-import { words } from '../../shared/domain';
+import { readToolOutput } from './chat';
+import { words } from './domain';
 
 /**
  * Decides, in code, whether the user agreed to buy. The model does not get a vote: place_order runs
  * only if the message just before this one showed a preview, and this message is plainly a yes to it.
+ *
+ * The server enforces this. The web app reads the same rule to know when to offer the "yes" button.
  */
 
 const YES_PHRASES =
@@ -65,20 +68,4 @@ export function pendingConfirmation(history: UIMessage[]): string | undefined {
 
 function asId(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
-}
-
-/** MCP results carry typed data on success, and text only when they are refusals. */
-export function readToolOutput(output: unknown): { isError: boolean; data: Record<string, unknown> } {
-  const result = (output ?? {}) as {
-    isError?: boolean;
-    structuredContent?: Record<string, unknown>;
-    content?: { type: string; text?: string }[];
-  };
-  if (result.structuredContent) return { isError: result.isError === true, data: result.structuredContent };
-  try {
-    const data = JSON.parse(result.content?.[0]?.text ?? '{}') as Record<string, unknown>;
-    return { isError: result.isError === true, data };
-  } catch {
-    return { isError: true, data: {} };
-  }
 }

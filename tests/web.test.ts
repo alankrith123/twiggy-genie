@@ -1,0 +1,157 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { GenieMessage } from '../src/shared/chat';
+import { isClearYes, pendingConfirmation } from '../src/shared/consent';
+import type { CartView, OrderView, PreviewView } from '../src/shared/schemas';
+import { Message } from '../src/web/components/Message';
+import { YES, YES_AGAIN } from '../src/web/components/PreviewCard';
+import { RichText } from '../src/web/format';
+
+const cart: CartView = {
+  restaurant: { restaurant_id: 'R001', name: 'Chaat Hub 1' },
+  items: [
+    {
+      dish_id: 'D0001',
+      name: 'Mysore Masala Dosa',
+      quantity: 2,
+      unit_price: 343,
+      line_total: 686,
+      veg_type: 'veg',
+      spice_level: 4,
+      allergens: [],
+    },
+  ],
+  total: 686,
+  eta_minutes: 31,
+  avoiding: ['peanut'],
+  diet: 'veg',
+  warnings: [],
+};
+const preview: PreviewView = {
+  ...cart,
+  confirmation_id: 'conf_1',
+  expires_at: new Date(Date.now() + 600_000).toISOString(),
+  address: 'MG Road, Bengaluru',
+  needs_second_confirmation: false,
+  next_step: '',
+};
+
+const succeeded = (data: object) => ({ structuredContent: data });
+const refused = (data: object) => ({ isError: true, content: [{ type: 'text', text: JSON.stringify(data) }] });
+
+function call(toolName: string, output: unknown, input: object = {}) {
+  return { type: 'dynamic-tool', toolName, toolCallId: toolName, state: 'output-available', input, output };
+}
+
+function show(parts: object[], { now = cart, orders = [] }: { now?: CartView; orders?: OrderView[] } = {}): string {
+  const message = { id: 'm', role: 'assistant', parts } as GenieMessage;
+  const pending = pendingConfirmation([message]);
+  return renderToStaticMarkup(createElement(Message, { message, pending, cart: now, orders, onSay: () => {} }));
+}
+
+describe('the yes button', () => {
+  it('says something the server accepts as a yes', () => {
+    expect([YES, YES_AGAIN].map(isClearYes)).toEqual([true, true]);
+  });
+
+  it('is there while the preview can be answered', () => {
+    expect(show([call('preview_order', succeeded(preview))])).toContain(`>${YES}</button>`);
+  });
+
+  it('is gone once the cart, the time or the conversation has moved on', () => {
+    const more: CartView = { ...cart, items: [{ ...cart.items[0]!, quantity: 3 }] };
+    expect(show([call('preview_order', succeeded(preview))], { now: more })).toContain('Your cart has changed since.');
+
+    const late = { ...preview, expires_at: new Date(Date.now() - 1000).toISOString() };
+    expect(show([call('preview_order', succeeded(late))])).toContain('This preview has expired.');
+
+    const changedLater = [call('preview_order', succeeded(preview)), call('add_to_cart', succeeded(more))];
+    for (const html of [
+      show([call('preview_order', succeeded(preview))], { now: more }),
+      show([call('preview_order', succeeded(late))]),
+      show(changedLater),
+    ]) {
+      expect(html).not.toContain(YES);
+    }
+  });
+
+  it('is asked for twice above ₹2,000', () => {
+    const html = show([
+      call(
+        'place_order',
+        refused({
+          error: 'SECOND_CONFIRMATION_REQUIRED',
+          message: 'Nothing is ordered yet. The total is ₹3,681.',
+          confirmation_id: 'conf_2',
+          expires_at: preview.expires_at,
+          total: 3681,
+        }),
+      ),
+    ]);
+    expect(html).toContain('Nothing is ordered yet');
+    expect(html).toContain('>Yes, order for ₹3,681</button>');
+  });
+});
+
+describe('the tool trace', () => {
+  it('says what was done, in words', () => {
+    const html = show([
+      call(
+        'search_restaurants',
+        succeeded({ match_count: 12, blocked: [{ reason: 'contains peanut', dish_count: 3, examples: [] }] }),
+        { query: 'dosa', max_price: 300, min_spice: 3, exclude_allergens: ['tree_nut'] },
+      ),
+    ]);
+    expect(html).toContain('Searched for “dosa”, spicy, up to ₹300, without tree nut');
+    expect(html).toContain('12 dishes fit, 3 kept out for your diet or allergies');
+  });
+
+  it('shows what the rules stopped', () => {
+    const allergic = show([
+      call('add_to_cart', refused({ error: 'ALLERGEN_CONFLICT', message: 'Lemon Rice contains peanut (allergy). Offer.' })),
+    ]);
+    expect(allergic).toContain('Refused: contains something you are allergic to');
+    expect(allergic).toContain('Lemon Rice contains peanut (allergy).');
+
+    const tooSoon = show([{ ...call('place_order', undefined), state: 'output-denied' }]);
+    expect(tooSoon).toContain('Blocked: you have not said yes to this yet');
+  });
+});
+
+it('shows the live order, not the one from when the message was written', () => {
+  const order: OrderView = {
+    order_id: 'ORD-1',
+    status: 'PLACED',
+    restaurant: cart.restaurant!,
+    items: cart.items,
+    total: 686,
+    address: 'MG Road',
+    eta_minutes: 31,
+    placed_at: preview.expires_at,
+    timeline: [{ status: 'PLACED', at: preview.expires_at }],
+    can_cancel: true,
+  };
+  const parts = [call('place_order', succeeded(order))];
+  expect(show(parts)).toContain('role="status">Placed<');
+  const orders: OrderView[] = [{ ...order, status: 'OUT_FOR_DELIVERY', can_cancel: false }];
+  const later = show(parts, { orders });
+  expect(later).toContain('role="status">On the way<');
+  expect(later).not.toContain('Cancel order');
+});
+
+describe('text from Genie', () => {
+  const html = (text: string) => renderToStaticMarkup(createElement(RichText, { text }));
+
+  it('keeps paragraphs, bullets and bold', () => {
+    expect(html('Two ideas:\n- **Dosa**, ₹120\n- Idli\n\nWhich one?')).toBe(
+      '<p>Two ideas:</p><ul><li><b>Dosa</b>, ₹120</li><li>Idli</li></ul><p>Which one?</p>',
+    );
+  });
+
+  it('never turns text into markup', () => {
+    const out = html('**<img src=x onerror=alert(1)>** [click](javascript:alert(1))');
+    expect(out).not.toMatch(/<(?:img|a)\b/);
+    expect(out).toContain('&lt;img');
+  });
+});

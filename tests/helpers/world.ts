@@ -3,7 +3,8 @@ import { AREAS } from '../../src/shared/areas';
 import type { City, Diet } from '../../src/shared/domain';
 import { users, type User } from '../../src/server/db/schema';
 import { DEMO_PACE, RuleError, type Ctx } from '../../src/server/services/context';
-import { EventBus, type UserEvent } from '../../src/server/services/events';
+import type { UserEvent } from '../../src/shared/schemas';
+import { EventBus } from '../../src/server/services/events';
 import { openTestDb } from './db';
 
 /** The dataset as supplied, to check answers against something our own code did not produce. */

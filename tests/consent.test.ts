@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai';
 import { describe, expect, it } from 'vitest';
-import { asksToCancel, isClearYes, pendingConfirmation } from '../src/server/agent/consent';
+import { asksToCancel, isClearYes, pendingConfirmation } from '../src/shared/consent';
 
 describe('isClearYes', () => {
   it.each([

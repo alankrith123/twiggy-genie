@@ -1,0 +1,124 @@
+import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport } from 'ai';
+import { useCallback, useEffect, useState } from 'react';
+import { textOf, type GenieMessage } from '../../shared/chat';
+import { rupees } from '../../shared/domain';
+import type { ProfileView } from '../../shared/schemas';
+import { api } from '../api';
+import { useShop, type Shop } from '../useShop';
+import { CartPanel } from './CartPanel';
+import { Chat } from './Chat';
+import { ConnectDialog } from './ConnectDialog';
+import { ProfileDialog } from './ProfileDialog';
+import { Icon, Logo } from './ui';
+
+interface Props {
+  me: ProfileView;
+  onProfile(me: ProfileView): void;
+  onLogOut(): void;
+}
+
+interface Conversation {
+  id: string;
+  messages: GenieMessage[];
+}
+
+const newConversation = (): Conversation => ({ id: crypto.randomUUID(), messages: [] });
+
+export function Home({ me, onProfile, onLogOut }: Props) {
+  const shop = useShop();
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [dialog, setDialog] = useState<'profile' | 'connect' | null>(null);
+
+  useEffect(() => {
+    api.chat().then(
+      ({ id, messages }) => setConversation(id ? { id, messages } : newConversation()),
+      () => setConversation(newConversation()),
+    );
+  }, []);
+
+  return (
+    <div className="home">
+      <header className="top">
+        <Logo />
+        <button className="where" onClick={() => setDialog('profile')}>
+          <small>Delivering to</small>
+          {me.area}, {me.city}
+        </button>
+        <nav>
+          <button className="link" onClick={() => setConversation(newConversation())}>
+            New chat
+          </button>
+          <button className="link" onClick={() => setDialog('connect')}>
+            Connect
+          </button>
+          <button className="avatar" aria-label="Your profile" onClick={() => setDialog('profile')}>
+            {me.name.slice(0, 1).toUpperCase()}
+          </button>
+        </nav>
+      </header>
+      {conversation && <Conversation key={conversation.id} start={conversation} me={me} shop={shop} />}
+
+      {dialog === 'profile' && (
+        <ProfileDialog me={me} onSaved={onProfile} onClose={() => setDialog(null)} onLogOut={onLogOut} />
+      )}
+      {dialog === 'connect' && <ConnectDialog onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
+
+/** Only the new text is sent. The server keeps the rest of the conversation. */
+const transport = new DefaultChatTransport<GenieMessage>({
+  api: '/api/chat',
+  prepareSendMessagesRequest: ({ id, messages }) => ({ body: { chat_id: id, text: textOf(messages.at(-1)!) } }),
+});
+
+function Conversation({ start, me, shop }: { start: Conversation; me: ProfileView; shop: Shop }) {
+  const [cartOpen, setCartOpen] = useState(false);
+  const { messages, sendMessage, status, error } = useChat<GenieMessage>({
+    id: start.id,
+    messages: start.messages,
+    transport,
+    throttle: 40,
+  });
+  const busy = status === 'submitted' || status === 'streaming';
+
+  const say = useCallback(
+    (text: string) => {
+      setCartOpen(false);
+      void sendMessage({ text });
+    },
+    [sendMessage],
+  );
+  const lastSaid = messages.findLast((message) => message.role === 'user');
+  const count = shop.cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+
+  return (
+    <main className="workspace">
+      <Chat
+        me={me}
+        shop={shop}
+        messages={messages}
+        busy={busy}
+        error={error ? readable(error) : null}
+        onSay={say}
+        onRetry={() => lastSaid && say(textOf(lastSaid))}
+      />
+      <button className="cart-bar" onClick={() => setCartOpen(true)}>
+        <Icon name="bag" />
+        {count > 0 ? `${count} ${count === 1 ? 'item' : 'items'}, ${rupees(shop.cart!.total)}` : 'Cart and orders'}
+      </button>
+      {cartOpen && <div className="backdrop" onClick={() => setCartOpen(false)} />}
+      <CartPanel shop={shop} busy={busy} open={cartOpen} onClose={() => setCartOpen(false)} onSay={say} />
+    </main>
+  );
+}
+
+/** The chat library passes on a failed response as its raw body. Ours is JSON with a message to show. */
+function readable(error: Error): string {
+  try {
+    return (JSON.parse(error.message) as { message: string }).message;
+  } catch {
+    return /fetch|network/i.test(error.message) ? 'Could not reach Genie. Check your connection.' : error.message;
+  }
+}

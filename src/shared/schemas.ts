@@ -127,6 +127,13 @@ export const OrderView = z.object({
 });
 export type OrderView = z.infer<typeof OrderView>;
 
+/** Sent over /api/events when something of the user's changes. */
+export const UserEvent = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('cart') }),
+  z.object({ type: z.literal('order'), order_id: z.string(), status: z.enum(ORDER_STATUSES) }),
+]);
+export type UserEvent = z.infer<typeof UserEvent>;
+
 // ---------------------------------------------------------------- what goes in
 
 /**
