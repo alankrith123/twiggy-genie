@@ -16,6 +16,9 @@ export interface TurnMetadata {
 
 export type GenieMessage = UIMessage<TurnMetadata>;
 
+/** Shown when the model's provider refuses more requests. The evals stop when they see it. */
+export const BUSY = 'Genie is very busy right now. Please try again in a minute.';
+
 export function textOf(message: UIMessage): string {
   return message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
 }

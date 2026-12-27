@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { rawRestaurants } from '../evals/dataset';
 import { AddToCartInput, PreviewView } from '../src/shared/schemas';
 import { dishes, orders, restaurants, users, type User } from '../src/server/db/schema';
 import { addToCart, clearCart, viewCart } from '../src/server/services/cart';
 import { startSimulator } from '../src/server/services/lifecycle';
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from '../src/server/services/orders';
-import { createWorld, pick, rawRestaurants, refusal, type World } from './helpers/world';
+import { createWorld, pick, refusal, type World } from './helpers/world';
 
 let world: World;
 beforeAll(async () => {

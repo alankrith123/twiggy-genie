@@ -1,44 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { rawDishes, rawRestaurant, type RawDish, type RawRestaurant } from '../../evals/dataset';
 import { AREAS } from '../../src/shared/areas';
-import type { City, Diet } from '../../src/shared/domain';
+import type { City } from '../../src/shared/domain';
 import { users, type User } from '../../src/server/db/schema';
 import { DEMO_PACE, RuleError, type Ctx } from '../../src/server/services/context';
 import type { UserEvent } from '../../src/shared/schemas';
 import { EventBus } from '../../src/server/services/events';
 import { openTestDb } from './db';
-
-/** The dataset as supplied, to check answers against something our own code did not produce. */
-export interface RawDish {
-  id: string;
-  restaurant_id: string;
-  name: string;
-  veg_type: 'veg' | 'egg' | 'nonveg';
-  jain_friendly: boolean;
-  spice_level: number;
-  allergens: string[];
-  price: number;
-  prep_minutes: number;
-  rating: number;
-}
-export interface RawRestaurant {
-  id: string;
-  name: string;
-  city: City;
-  cuisine: string;
-  description: string;
-  rating: number;
-  is_open: boolean;
-}
-const readRaw = (file: string) => JSON.parse(readFileSync(`data/${file}`, 'utf8'));
-export const rawDishes: RawDish[] = readRaw('dishes.json');
-export const rawRestaurants: RawRestaurant[] = readRaw('restaurants.json');
-export const rawRestaurant = new Map(rawRestaurants.map((r) => [r.id, r]));
-
-export function dietAllowsRaw(diet: Diet, dish: RawDish): boolean {
-  if (diet === 'nonveg') return true;
-  if (diet === 'eggetarian') return dish.veg_type === 'veg' || dish.veg_type === 'egg';
-  return dish.veg_type === 'veg' && (diet === 'veg' || dish.jain_friendly);
-}
 
 /** Services on a fresh database, with a clock the test controls. */
 export async function createWorld() {

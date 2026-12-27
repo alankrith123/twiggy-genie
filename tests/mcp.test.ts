@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { rawRestaurants } from '../evals/dataset';
 import { connectMcp, type ClientKind } from './helpers/mcp';
 import { startServer, type TestServer } from './helpers/server';
-import { pick, rawRestaurants } from './helpers/world';
+import { pick } from './helpers/world';
 
 let api: TestServer;
 beforeAll(async () => {

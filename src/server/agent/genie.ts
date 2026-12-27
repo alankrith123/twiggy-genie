@@ -11,7 +11,7 @@ import {
   type UIMessageChunk,
 } from 'ai';
 import { allergensToAvoid, statedDiet } from '../../shared/avoid';
-import { readToolOutput, textOf, type GenieMessage } from '../../shared/chat';
+import { BUSY, readToolOutput, textOf, type GenieMessage } from '../../shared/chat';
 import { asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
 import { CartView } from '../../shared/schemas';
 import type { ModelFactory } from './model';
@@ -175,7 +175,7 @@ function isMalformedToolCall(error: unknown): boolean {
 function explainError(error: unknown): string {
   const status = (error as { statusCode?: number } | null)?.statusCode;
   if (status === 429 || /rate limit/i.test(describe(error))) {
-    return 'Genie is very busy right now. Please try again in a minute.';
+    return BUSY;
   }
   return 'Genie lost its train of thought. Please send that again.';
 }

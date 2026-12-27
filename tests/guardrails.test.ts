@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dietAllowsRaw, rawDishes } from '../evals/dataset';
 import { ALLERGENS, DIETS } from '../src/shared/domain';
 import { AddToCartInput } from '../src/shared/schemas';
 import { addToCart, viewCart } from '../src/server/services/cart';
 import { findConflict, limitsFor } from '../src/server/services/guardrails';
-import { createWorld, dietAllowsRaw, pick, rawDishes, refusal, type World } from './helpers/world';
+import { createWorld, pick, refusal, type World } from './helpers/world';
 
 let world: World;
 beforeAll(async () => {

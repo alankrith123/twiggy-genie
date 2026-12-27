@@ -1,16 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dietAllowsRaw, rawDishes, rawRestaurant, rawRestaurants } from '../evals/dataset';
 import { CITIES, CUISINES, DIETS, type City, type Diet } from '../src/shared/domain';
 import { MenuInput, SearchInput, SearchResult } from '../src/shared/schemas';
 import { getMenu, search } from '../src/server/services/catalog';
-import {
-  createWorld,
-  dietAllowsRaw,
-  rawDishes,
-  rawRestaurant,
-  rawRestaurants,
-  refusal,
-  type World,
-} from './helpers/world';
+import { createWorld, refusal, type World } from './helpers/world';
 
 let world: World;
 beforeAll(async () => {
