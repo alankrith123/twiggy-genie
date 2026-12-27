@@ -42,7 +42,7 @@ export function dietAllowsRaw(diet: Diet, dish: RawDish): boolean {
 /** Services on a fresh database, with a clock the test controls. */
 export async function createWorld() {
   const { db, close } = await openTestDb();
-  let time = new Date('2026-12-27T07:00:00Z').getTime();
+  let time = Date.now();
   const ctx: Ctx = { db, bus: new EventBus(), now: () => new Date(time), pace: DEMO_PACE };
   const events: (UserEvent & { userId: string })[] = [];
   ctx.bus.subscribeAll((event, userId) => events.push({ ...event, userId }));

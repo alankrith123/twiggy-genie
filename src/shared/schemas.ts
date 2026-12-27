@@ -226,13 +226,18 @@ export type MenuInput = z.infer<typeof MenuInput>;
 export const AddToCartInput = lenient(
   {
     dish_id: z.string().trim().describe('From search_restaurants or get_menu, e.g. D0001'),
-    quantity: z.coerce.number().int().min(0).max(MAX_QUANTITY).default(1),
+    quantity: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_QUANTITY)
+      .default(1)
+      .describe('How many. "For two" means 2. 0 removes the dish.'),
     mode: z
       .enum(['add', 'set'])
       .default('add')
       .describe(
-        '"add" adds to what is already there. "set" makes the quantity exactly this: ' +
-          'use it for "make it two". quantity 0 removes the dish.',
+        '"add" adds to what is already there. "set" makes the quantity exactly this: use it for "make it two".',
       ),
     start_new_cart: z
       .boolean()

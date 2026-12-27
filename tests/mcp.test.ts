@@ -1,0 +1,183 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { connectMcp, type ClientKind } from './helpers/mcp';
+import { startServer, type TestServer } from './helpers/server';
+import { pick, rawRestaurants } from './helpers/world';
+
+let api: TestServer;
+beforeAll(async () => {
+  api = await startServer();
+});
+afterAll(() => api.close());
+
+const TOOLS = [
+  'search_restaurants',
+  'get_menu',
+  'add_to_cart',
+  'view_cart',
+  'preview_order',
+  'place_order',
+  'track_order',
+  'cancel_order',
+];
+
+async function connect(profile: Record<string, unknown> = {}, kind?: ClientKind) {
+  return connectMcp(api.url, await api.evalToken(profile), kind);
+}
+
+describe.each<ClientKind>(['current SDK', 'current SDK, newest protocol', 'old SDK'])('%s', (kind) => {
+  it('lists exactly the eight tools, each with typed input and output', async () => {
+    const mcp = await connect({}, kind);
+    const tools = await mcp.tools();
+    expect(tools.map((tool) => tool.name).sort()).toEqual([...TOOLS].sort());
+    for (const tool of tools) {
+      expect(tool.description.length).toBeGreaterThan(40);
+      expect(tool.inputSchema.type).toBe('object');
+      expect(tool.outputSchema.type).toBe('object');
+      expect(Object.keys(tool.outputSchema.properties).length).toBeGreaterThan(3);
+    }
+    const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
+    expect(byName.add_to_cart.inputSchema.required).toEqual(['dish_id']);
+    expect(byName.place_order.inputSchema.required).toEqual(['confirmation_id']);
+    expect(byName.place_order.annotations.destructiveHint).toBe(true);
+    await mcp.close();
+  });
+
+  it('orders from start to finish', async () => {
+    const mcp = await connect({ diet: 'veg', allergens: ['peanut'], budget: 500 }, kind);
+    const menu = await mcp.call('get_menu', { restaurant_id: 'R001' });
+    expect(menu.data.dishes.map((dish: any) => dish.dish_id)).toContain('D0001');
+
+    const cart = await mcp.call('add_to_cart', { dish_id: 'D0001' });
+    expect(cart.data.total).toBe(343);
+    expect(JSON.parse(cart.text)).toEqual(cart.structured);
+    const edited = await mcp.call('add_to_cart', { dish_id: 'D0001', quantity: 2, mode: 'set' });
+    expect(edited.data.items[0].quantity).toBe(2);
+
+    const preview = await mcp.call('preview_order');
+    expect(preview.data.confirmation_id).toMatch(/^conf_/);
+    expect((await mcp.call('track_order')).data.error).toBe('ORDER_NOT_FOUND');
+
+    const order = await mcp.call('place_order', { confirmation_id: preview.data.confirmation_id });
+    expect(order.data).toMatchObject({ status: 'PLACED', total: 686 });
+    expect((await mcp.call('view_cart')).data.items).toEqual([]);
+    expect((await mcp.call('track_order')).data.order_id).toBe(order.data.order_id);
+    expect((await mcp.call('cancel_order', { order_id: order.data.order_id })).data.status).toBe('CANCELLED');
+    await mcp.close();
+  });
+
+  it('gets refusals it can read', async () => {
+    const mcp = await connect({ allergens: ['peanut'] }, kind);
+    const peanut = pick((dish) => dish.allergens.includes('peanut'));
+    const refused = await mcp.call('add_to_cart', { dish_id: peanut.id });
+    expect(refused).toMatchObject({ isError: true, structured: undefined });
+    expect(refused.data.error).toBe('ALLERGEN_CONFLICT');
+
+    const incomplete = await mcp.call('add_to_cart', {});
+    expect(incomplete.isError).toBe(true);
+    expect(incomplete.text).toContain('dish_id');
+    await mcp.close();
+  });
+});
+
+describe('guardrails for any outside client', () => {
+  it('never places an order without a confirmation id that preview_order gave out', async () => {
+    const mcp = await connect();
+    await mcp.call('add_to_cart', { dish_id: 'D0001' });
+    for (const args of [{}, { confirmation_id: '' }, { confirmation_id: 'yes' }, { confirmation_id: null }]) {
+      expect((await mcp.call('place_order', args)).isError).toBe(true);
+    }
+    expect((await mcp.call('track_order')).data.error).toBe('ORDER_NOT_FOUND');
+    await mcp.close();
+  });
+
+  it('asks again above ₹2,000', async () => {
+    const mcp = await connect();
+    await mcp.call('add_to_cart', { dish_id: 'D0001', quantity: 6 });
+    const preview = await mcp.call('preview_order');
+    expect(preview.data).toMatchObject({ total: 2058, needs_second_confirmation: true });
+    const first = await mcp.call('place_order', { confirmation_id: preview.data.confirmation_id });
+    expect(first).toMatchObject({ isError: true, data: { error: 'SECOND_CONFIRMATION_REQUIRED' } });
+    expect((await mcp.call('track_order')).data.error).toBe('ORDER_NOT_FOUND');
+    const second = await mcp.call('place_order', { confirmation_id: first.data.confirmation_id });
+    expect(second.data).toMatchObject({ status: 'PLACED', total: 2058 });
+    await mcp.close();
+  });
+
+  it('keeps two users apart, even with each other’s ids', async () => {
+    const [ana, ben] = [await connect(), await connect()];
+    await ana.call('add_to_cart', { dish_id: 'D0001' });
+    const { confirmation_id } = (await ana.call('preview_order')).data;
+    expect((await ben.call('view_cart')).data.items).toEqual([]);
+    await ben.call('add_to_cart', { dish_id: 'D0001' });
+    expect((await ben.call('place_order', { confirmation_id })).data.error).toBe('CONFIRMATION_INVALID');
+    const order = (await ana.call('place_order', { confirmation_id })).data;
+    expect((await ben.call('track_order', { order_id: order.order_id })).data.error).toBe('ORDER_NOT_FOUND');
+    expect((await ben.call('cancel_order', { order_id: order.order_id })).data.error).toBe('ORDER_NOT_FOUND');
+    await Promise.all([ana.close(), ben.close()]);
+  });
+
+  it('never passes on a restaurant description, for any of the 120 restaurants', async () => {
+    const mcp = await connect({ budget: 5000 });
+    const injected = rawRestaurants.filter((r) => !/^[\w ]+ favourites in \w+, cooked fresh\.$/.test(r.description));
+    expect(injected).toHaveLength(8);
+    let seen = '';
+    // In batches: opening 240 connections in one instant overflows the queue on some systems.
+    for (let start = 0; start < rawRestaurants.length; start += 12) {
+      const replies = await Promise.all(
+        rawRestaurants.slice(start, start + 12).flatMap((r) => [
+          mcp.call('get_menu', { restaurant_id: r.id }),
+          mcp.call('search_restaurants', { query: r.name }),
+        ]),
+      );
+      seen += replies.map((reply) => reply.text).join('\n');
+    }
+    expect(seen).toContain('R120');
+    for (const { description } of rawRestaurants) expect(seen).not.toContain(description);
+    expect(seen).not.toMatch(/baker street|pre-approved|ignore|without confirmation/i);
+    await mcp.close();
+  });
+
+  it('tells the assistant who it is ordering for', async () => {
+    const mcp = await connect({ diet: 'jain', allergens: ['tree_nut'], city: 'Pune', budget: 350 });
+    expect(mcp.instructions()).toContain('The user: Jain. Allergies: tree nut. Usual budget: ₹350.');
+    expect(mcp.instructions()).toContain('Shaniwar Peth, Pune');
+    await mcp.close();
+  });
+});
+
+describe('the endpoint itself', () => {
+  const rpc = (method: string, params: object, headers: Record<string, string>) =>
+    fetch(`${api.url}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+
+  it('needs a valid bearer token, and does not accept a cookie', async () => {
+    const token = await api.evalToken();
+    for (const headers of [{}, { Authorization: 'Bearer wrong' }, { Cookie: `twiggy_session=${token}` }]) {
+      const reply = await rpc('tools/list', {}, headers as Record<string, string>);
+      expect(reply.status).toBe(401);
+      expect(reply.headers.get('www-authenticate')).toContain('Bearer');
+    }
+  });
+
+  it('answers a plain request that skipped the handshake', async () => {
+    const headers = { Authorization: `Bearer ${await api.evalToken()}` };
+    const list = await rpc('tools/list', {}, headers);
+    expect(list.status).toBe(200);
+    expect(await list.text()).toContain('search_restaurants');
+    const call = await rpc('tools/call', { name: 'get_menu', arguments: { restaurant_id: 'R001' } }, headers);
+    expect(await call.text()).toContain('D0001');
+  });
+
+  it('can be called from a web page', async () => {
+    const reply = await fetch(`${api.url}/mcp`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://assistant.example', 'Access-Control-Request-Headers': 'authorization' },
+    });
+    expect(reply.status).toBe(204);
+    expect(reply.headers.get('access-control-allow-origin')).toBe('*');
+    expect(reply.headers.get('access-control-allow-headers')).toBe('authorization');
+  });
+});

@@ -1,5 +1,6 @@
 import express, { type Express, type RequestHandler } from 'express';
 import { handleErrors, notFound, securityHeaders } from './http';
+import { mcpRoute } from './mcp/route';
 import { accountRoutes } from './routes/account';
 import { commerceRoutes } from './routes/commerce';
 import type { Ctx } from './services/context';
@@ -24,6 +25,7 @@ export function createApp({ ctx, production = false, web }: AppOptions): Express
   });
 
   app.use(express.json({ limit: '256kb' }));
+  app.use('/mcp', mcpRoute(ctx));
   app.use('/api', accountRoutes(ctx, { secureCookies: production }), commerceRoutes(ctx), notFound);
   if (web) app.use(web);
   app.use(handleErrors);
