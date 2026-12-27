@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rawRestaurants } from '../evals/dataset';
 import { AddToCartInput, PreviewView } from '../src/shared/schemas';
 import { dishes, orders, restaurants, users, type User } from '../src/server/db/schema';
-import { addToCart, clearCart, viewCart } from '../src/server/services/cart';
+import { addToCart, clearCart, lockCart, viewCart } from '../src/server/services/cart';
 import { startSimulator } from '../src/server/services/lifecycle';
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from '../src/server/services/orders';
 import { createWorld, pick, refusal, type World } from './helpers/world';
@@ -384,6 +384,28 @@ describe('order lifecycle', () => {
     await expect(change).rejects.toThrow();
     expect(await trackOrder(world.ctx, user, order_id)).toMatchObject({ total: 343 });
     simulator.stop();
+    await world.close();
+  });
+
+  it('gives up on a lock that stays, instead of waiting for as long as it is held', async () => {
+    const world = await createWorld({ lockWaitMs: 300 });
+    const user = await world.user();
+    const addDish = () => addToCart(world.ctx, user, AddToCartInput.parse({ dish_id: 'D0001' }));
+    const [locked, done] = [gate(), gate()];
+    const holder = world.ctx.db.transaction(async (tx) => {
+      await lockCart(tx, user.id);
+      locked.open();
+      await done.opened;
+    });
+    await locked.opened;
+
+    const from = Date.now();
+    await expect(addDish()).rejects.toThrow();
+    expect(Date.now() - from).toBeLessThan(2000);
+
+    done.open();
+    await holder;
+    expect((await addDish()).total).toBe(343);
     await world.close();
   });
 

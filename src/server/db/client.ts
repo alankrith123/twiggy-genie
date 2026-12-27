@@ -16,9 +16,14 @@ export interface OpenDb {
 
 /** Our transactions only talk to the database, so one that sits still this long belongs to a paused app. */
 const STALLED_AFTER_MS = 5_000;
+/** Longer than a stalled transaction lasts, and shorter than a page waits for its answer. */
+const LOCK_WAIT_MS = 8_000;
 
 /** Connects to Postgres and brings the tables up to date. */
-export async function openDb(url: string, { stalledAfterMs = STALLED_AFTER_MS } = {}): Promise<OpenDb> {
+export async function openDb(
+  url: string,
+  { stalledAfterMs = STALLED_AFTER_MS, lockWaitMs = LOCK_WAIT_MS } = {},
+): Promise<OpenDb> {
   // Neon's URL says sslmode=require. The driver checks the certificate as well, and warns about the
   // difference on every start unless it is asked for by name.
   const connectionString = url.replace('sslmode=require', 'sslmode=verify-full');
@@ -37,12 +42,16 @@ export async function openDb(url: string, { stalledAfterMs = STALLED_AFTER_MS } 
 
   const db = drizzle(pool, { schema });
   // Vercel can pause a copy of the app in the middle of a transaction. Its locks would stop everyone
-  // else, so Postgres ends a transaction that sits still. This is set in each one, because Neon ignores
-  // it as a connection setting.
+  // else, so Postgres ends a transaction that sits still. Something outside the app, such as a database
+  // console, has no such limit, so nobody waits long for a lock either. Both are set in each transaction,
+  // because Neon ignores them as connection settings.
   const begin = db.transaction.bind(db);
   db.transaction = (work, config) =>
     begin(async (tx) => {
-      await tx.execute(sql.raw(`set local idle_in_transaction_session_timeout = ${stalledAfterMs}`));
+      await tx.execute(
+        sql`select set_config('idle_in_transaction_session_timeout', ${String(stalledAfterMs)}, true),
+                   set_config('lock_timeout', ${String(lockWaitMs)}, true)`,
+      );
       return work(tx);
     }, config);
 
