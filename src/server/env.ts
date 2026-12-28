@@ -26,6 +26,9 @@ const Env = z.object({
     names === 'none' ? [] : names?.split(',').map((name) => name.trim()),
   ),
   LLM_LONGEST_WAIT_S: optional.pipe(z.coerce.number<string>().min(0).optional()),
+  LLM_BACKUP_BASE_URL: optional,
+  LLM_BACKUP_API_KEY: optional,
+  LLM_BACKUP_MODEL: optional,
 });
 
 const parsed = Env.safeParse(process.env);

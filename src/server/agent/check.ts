@@ -1,5 +1,6 @@
-import { wrapLanguageModel, type LanguageModelMiddleware } from 'ai';
+import { wrapLanguageModel } from 'ai';
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { ModelFactory, Part, Reply, Request } from './model';
 
 /**
  * Reads each step of the model before the user does. If a step has neither words nor a tool call, or names
@@ -11,13 +12,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
  * in as the model wrote them.
  */
 
-type WrapStream = NonNullable<LanguageModelMiddleware['wrapStream']>;
-type Request = Parameters<WrapStream>[0]['params'];
-type Reply = Awaited<ReturnType<WrapStream>>;
-type Part = Reply['stream'] extends ReadableStream<infer P> ? P : never;
-type Model = Parameters<typeof wrapLanguageModel>[0]['model'];
-
-export function checked(model: Model, onRequest: () => void) {
+export function checked(model: ReturnType<ModelFactory>, onRequest: () => void) {
   return wrapLanguageModel({
     model,
     middleware: {

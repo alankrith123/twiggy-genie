@@ -117,7 +117,6 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
         console.error('Model error:', describe(error));
         return undefined;
       },
-      providerOptions: { groq: { reasoningEffort: 'low', parallelToolCalls: false } },
     });
 
     return toUIMessageStream<typeof tools, GenieMessage>({
