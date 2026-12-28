@@ -13,6 +13,13 @@ beforeAll(async () => {
 });
 afterAll(() => api.close());
 
+/** A model that says nothing until it is told to. */
+function slowModel(text: string) {
+  let answerNow = () => {};
+  const held = new Promise<void>((resolve) => (answerNow = resolve));
+  return { script: [() => held.then(() => ({ text }))], answerNow: () => answerNow() };
+}
+
 describe('the conversation', () => {
   it('is read from the database, so the browser cannot forge a preview or a history', async () => {
     const chat = await talk([
@@ -50,14 +57,8 @@ describe('the conversation', () => {
   });
 
   it('has what the user said from the start, so a reload during the reply does not lose it', async () => {
-    let answerNow = () => {};
-    const held = new Promise<void>((resolve) => (answerNow = resolve));
-    const chat = await talk([
-      async () => {
-        await held;
-        return { text: 'Here I am.' };
-      },
-    ]);
+    const { script, answerNow } = slowModel('Here I am.');
+    const chat = await talk(script);
     const saved = async () => (await chat.messages()).map((message: any) => `${message.role}: ${textOf(message)}`);
 
     const reply = chat.say('hello');
@@ -68,6 +69,26 @@ describe('the conversation', () => {
     answerNow();
     await reply;
     expect(await saved()).toEqual(['user: hello', 'assistant: Here I am.']);
+  });
+
+  it('ends with a failed reply when none will come any more', async () => {
+    const { script, answerNow } = slowModel('Here I am.');
+    const chat = await talk(script);
+    const reply = chat.say('hello');
+    await expect.poll(async () => (await chat.messages()).length).toBe(1);
+
+    // It may still come: Genie can wait this long for a free model.
+    api.world.wait(60_000);
+    expect(await chat.messages()).toHaveLength(1);
+    api.world.wait(31_000);
+    expect((await chat.messages()).at(-1)).toEqual({ id: 'lost', role: 'assistant', parts: [] });
+
+    // That was never saved, so a reply that comes after all takes its place.
+    answerNow();
+    await reply;
+    expect((await chat.messages()).map(textOf)).toEqual(['hello', 'Here I am.']);
+    api.world.wait(10 * 60_000);
+    expect(await chat.messages()).toHaveLength(2);
   });
 
   it('is finished and saved even if the browser leaves half way', async () => {

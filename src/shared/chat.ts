@@ -25,6 +25,11 @@ export function textOf(message: UIMessage): string {
   return message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
 }
 
+/** A reply that failed before it said or did anything is saved like this. */
+export function didNothing(message: UIMessage): boolean {
+  return message.parts.every((part) => part.type === 'step-start');
+}
+
 export interface ToolOutput {
   isError: boolean;
   data: Record<string, unknown>;

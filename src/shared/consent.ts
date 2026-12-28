@@ -1,5 +1,5 @@
 import { getToolName, isToolUIPart, type UIMessage } from 'ai';
-import { readToolOutput, textOf } from './chat';
+import { didNothing, readToolOutput, textOf } from './chat';
 import { words } from './domain';
 
 /**
@@ -55,7 +55,6 @@ export function asksToCancel(text: string): boolean {
  */
 function lastReply(history: UIMessage[]): UIMessage | undefined {
   const isYes = (message?: UIMessage) => message?.role === 'user' && isClearYes(textOf(message));
-  const didNothing = (message: UIMessage) => message.parts.every((part) => part.type === 'step-start');
   const at = history.findLastIndex((message) => !didNothing(message) && !isYes(message));
   const last = history[at];
   if (last?.role !== 'assistant') return undefined;

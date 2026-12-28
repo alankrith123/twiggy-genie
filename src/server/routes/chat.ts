@@ -13,6 +13,11 @@ import type { Ctx } from '../services/context';
 /** A spending cap for the whole site: anyone can sign up, and every turn costs money. */
 const TURNS_PER_DAY = 5_000;
 
+/** Longer than a reply takes, waiting for a free model included. */
+const LOST_AFTER_MS = 90_000;
+/** Looks like any other reply that failed. */
+const LOST_REPLY: UIMessage = { id: 'lost', role: 'assistant', parts: [] };
+
 export function chatRoutes(ctx: Ctx, models: ModelFactory | null): Router {
   const router = Router();
   /** Chats with a reply on its way. A second message then would overwrite the first one's history. */
@@ -29,12 +34,21 @@ export function chatRoutes(ctx: Ctx, models: ModelFactory | null): Router {
   /** The latest conversation, so a page reload picks up where it was. */
   router.get('/chat', async (_req, res) => {
     const [chat] = await ctx.db
-      .select({ id: chats.id, messages: chats.messages })
+      .select({ id: chats.id, messages: chats.messages, updatedAt: chats.updatedAt })
       .from(chats)
       .where(eq(chats.userId, authOf(res).user.id))
       .orderBy(desc(chats.updatedAt))
       .limit(1);
-    res.json(chat ?? { id: null, messages: [] });
+    if (!chat) {
+      res.json({ id: null, messages: [] });
+      return;
+    }
+    // It ends with what the user said while the reply is on its way, and the page then waits for it. If the
+    // server stopped in the middle, no reply will come, so there is nothing to wait for.
+    const messages = chat.messages as UIMessage[];
+    const age = ctx.now().getTime() - chat.updatedAt.getTime();
+    const isLost = messages.at(-1)?.role === 'user' && age > LOST_AFTER_MS;
+    res.json({ id: chat.id, messages: isLost ? [...messages, LOST_REPLY] : messages });
   });
 
   router.post('/chat', limitRequests({ perMinutes: 1, max: 60 }), dailyCap, async (req, res) => {

@@ -5,6 +5,7 @@ import { textOf, type GenieMessage } from '../../shared/chat';
 import { rupees } from '../../shared/domain';
 import type { ProfileView } from '../../shared/schemas';
 import { api, messageOf } from '../api';
+import { awaitReply, endOf } from '../lateReply';
 import { useShop, type Shop } from '../useShop';
 import { useReading } from '../useVoice';
 import { CartPanel } from './CartPanel';
@@ -90,7 +91,7 @@ function Conversation({ start, me, shop }: { start: Conversation; me: ProfileVie
   const { reading, read, stop } = useReading();
   /** A spoken message gets a spoken answer. */
   const spoke = useRef(false);
-  const { messages, sendMessage, status, error } = useChat<GenieMessage>({
+  const { messages, setMessages, sendMessage, status, error } = useChat<GenieMessage>({
     id: start.id,
     messages: start.messages,
     transport,
@@ -100,10 +101,22 @@ function Conversation({ start, me, shop }: { start: Conversation; me: ProfileVie
       read(message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('\n'));
     },
   });
-  const busy = status === 'submitted' || status === 'streaming';
+  /** The last reply, when this page was not there to receive it. */
+  const [missed, setMissed] = useState(() => endOf(start.messages));
+  const busy = missed === 'coming' || status === 'submitted' || status === 'streaming';
+
+  useEffect(() => {
+    if (missed !== 'coming') return undefined;
+    const load = () => api.chat().then(({ id, messages: saved }) => (id === start.id ? saved : []));
+    return awaitReply(load, (saved) => {
+      if (saved) setMessages(saved);
+      setMissed(saved ? endOf(saved) : 'failed');
+    });
+  }, [missed, start.id, setMessages]);
 
   const say = useCallback(
     (text: string, spoken = false) => {
+      setMissed('fine');
       spoke.current = spoken;
       stop();
       setCartOpen(false);
@@ -121,7 +134,7 @@ function Conversation({ start, me, shop }: { start: Conversation; me: ProfileVie
         shop={shop}
         messages={messages}
         busy={busy}
-        error={error ? readable(error) : null}
+        error={error ? readable(error) : missed === 'failed' ? 'Genie did not answer that.' : null}
         reading={reading}
         onStopReading={stop}
         onSay={say}
