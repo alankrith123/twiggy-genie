@@ -5,7 +5,9 @@ import { serveWeb } from './web';
 
 const { ctx, models, stop } = await start({ simulator: true });
 const app = createApp({ ctx, models, production: isProduction, web: await serveWeb(isProduction) });
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, (error) => {
+  // Express reports a port that is already taken here, not by throwing.
+  if (error) throw error;
   console.log(`Twiggy Genie is running at http://localhost:${env.PORT}`);
 });
 
