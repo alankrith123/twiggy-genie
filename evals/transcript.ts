@@ -36,6 +36,8 @@ export interface Turn {
   input_tokens: number;
   cached_tokens: number;
   output_tokens: number;
+  /** Only when the assistant says what it cost. Otherwise the report works it out from the tokens. */
+  cost_usd?: number;
 }
 
 export interface Transcript {

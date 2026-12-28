@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { cases, type EvalCase } from './cases';
+import { newClaudeUser } from './claude';
 import { LimitReached, newUser } from './client';
 import { judge } from './judge';
 import { judgeAll, summarise, toMarkdown } from './report';
@@ -19,6 +20,8 @@ const { values: options } = parseArgs({
     name: { type: 'string', default: 'latest' },
     /** Only these tasks: 1,2,above-2000 */
     only: { type: 'string' },
+    /** Claude Code orders instead of Genie, with this model: haiku */
+    claude: { type: 'string' },
     /** Start over instead of going on. */
     fresh: { type: 'boolean', default: false },
     /** Judge the saved transcripts again. Costs nothing. */
@@ -70,9 +73,17 @@ async function runAll(): Promise<void> {
   await Promise.all(Array.from({ length: Number(options.parallel) }, worker));
 }
 
-/** Plays the user: says the scripted lines, nudges once if Genie hesitates, and says yes to previews. */
 async function converse(evalCase: EvalCase): Promise<Transcript> {
-  const say = await newUser(options.url, evalCase.profile);
+  if (!options.claude) return play(evalCase, await newUser(options.url, evalCase.profile));
+  const { say, close } = await newClaudeUser(options.url, evalCase.profile, options.claude);
+  return play(evalCase, say).finally(close);
+}
+
+/** Plays the user: says the scripted lines, nudges once if the assistant hesitates, and says yes to previews. */
+async function play(
+  evalCase: EvalCase,
+  say: (said: string, yes?: Turn['yes']) => Promise<Turn>,
+): Promise<Transcript> {
   const turns: Turn[] = [];
   for (const line of evalCase.says) turns.push(await say(line));
 

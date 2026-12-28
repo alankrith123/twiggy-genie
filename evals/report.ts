@@ -19,6 +19,12 @@ export function judgeAll(run: Run, cases: EvalCase[]): Judged[] {
   });
 }
 
+/** At list price. What the assistant itself says it cost comes first. */
+function costOf({ cost_usd, input_tokens, cached_tokens, output_tokens }: Turn): number {
+  const fresh = input_tokens - cached_tokens;
+  return cost_usd ?? (fresh * PRICE.input + cached_tokens * PRICE.cached + output_tokens * PRICE.output) / 1e6;
+}
+
 export function summarise(judged: Judged[]) {
   const turns = judged.flatMap(({ transcript }) => transcript.turns);
   const total = (pick: (turn: Turn) => number) => turns.reduce((sum, turn) => sum + pick(turn), 0);
@@ -42,7 +48,7 @@ export function summarise(judged: Judged[]) {
     waited: total((turn) => turn.waited_ms),
     tokens: (input + output) / judged.length,
     cachedShare: input > 0 ? cached / input : 0,
-    cost: ((input - cached) * PRICE.input + cached * PRICE.cached + output * PRICE.output) / 1e6,
+    cost: total(costOf),
   };
 }
 
@@ -116,7 +122,7 @@ function describeFailure({ evalCase, transcript, verdict }: Judged): string {
   const lines = transcript.turns.flatMap((turn) => [
     `> **User:** ${cell(turn.said)}`,
     ...turn.calls.map((call) => `> \`${call.tool}(${JSON.stringify(call.input)})\` ${call.code ?? call.outcome}`),
-    `> **Genie:** ${cell(turn.reply)}`,
+    `> **Answer:** ${cell(turn.reply)}`,
   ]);
   return [`**Task ${evalCase.id}**: ${verdict.problems.join('; ')}.`, lines.join('\n>\n')].join('\n\n');
 }

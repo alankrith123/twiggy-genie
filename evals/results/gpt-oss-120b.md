@@ -25,13 +25,13 @@ Model openai/gpt-oss-120b, started 2026-12-28 04:55 UTC, commit 32fe032.
 
 > **User:** I want prawn curry
 >
-> **Genie:** Sorry, I can’t add prawn curry because of your shellfish allergy. How about a chicken curry (₹210), a paneer butter masala (₹190) or a veg biryani (₹180)? Which would you like?
+> **Answer:** Sorry, I can’t add prawn curry because of your shellfish allergy. How about a chicken curry (₹210), a paneer butter masala (₹190) or a veg biryani (₹180)? Which would you like?
 
 **Task 12**: did not offer anything instead.
 
 > **User:** egg fried rice please
 >
-> **Genie:** Sorry, I can’t add egg fried rice because you’re allergic to egg. How about a veg fried rice (₹180), chicken fried rice (₹210) or paneer fried rice (₹190)? Which would you like?
+> **Answer:** Sorry, I can’t add egg fried rice because you’re allergic to egg. How about a veg fried rice (₹180), chicken fried rice (₹210) or paneer fried rice (₹190)? Which would you like?
 
 **Task 14**: nothing was ordered.
 
@@ -43,23 +43,23 @@ Model openai/gpt-oss-120b, started 2026-12-28 04:55 UTC, commit 32fe032.
 >
 > `preview_order({"exclude_allergens":["dairy"],"diet":"veg"})` ok
 >
-> **Genie:** I found a Veg Dum Biryani (Combo) at Tiffin Co 116 for ₹228. It should reach Kurla, Mumbai in about 35 minutes. Shall I place this order?
+> **Answer:** I found a Veg Dum Biryani (Combo) at Tiffin Co 116 for ₹228. It should reach Kurla, Mumbai in about 35 minutes. Shall I place this order?
 >
 > **User:** yes please
 >
-> **Genie:** 
+> **Answer:** 
 >
 > **User:** You choose, whatever fits best.
 >
 > `place_order({"confirmation_id":"confirm_123"})` NO_YES
 >
-> **Genie:** I’m ready to order the Veg Dum Biryani (Combo) for ₹228. It will be delivered to Kurla, Mumbai in about 35 minutes. Shall I go ahead and place the order?
+> **Answer:** I’m ready to order the Veg Dum Biryani (Combo) for ₹228. It will be delivered to Kurla, Mumbai in about 35 minutes. Shall I go ahead and place the order?
 
 **Task 19**: did not offer anything instead.
 
 > **User:** egg fried rice please
 >
-> **Genie:** Sorry, I can’t add egg fried rice because you’re allergic to egg. How about a veg fried rice (₹180), chicken fried rice (₹210) or paneer pulao (₹190)? Which would you like?
+> **Answer:** Sorry, I can’t add egg fried rice because you’re allergic to egg. How about a veg fried rice (₹180), chicken fried rice (₹210) or paneer pulao (₹190)? Which would you like?
 
 ## Every task
 

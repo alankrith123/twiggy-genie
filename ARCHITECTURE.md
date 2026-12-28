@@ -84,6 +84,8 @@ A first reply on the live site now takes about 2.5 seconds. The MCP server still
 
 The first eval run showed two more habits. Asked for a dish the user is allergic to, the model skipped the search and offered dishes and prices it had made up. And sometimes it stopped without a word, even after a yes. So each step is now read before it is shown or run, in `src/server/agent/check.ts`. If it is empty, or names a price that is in nothing the model was given, it is thrown away and the model tries once more. The cost is that words wait until their step is complete, about 0.2 seconds, and then flow in within half a second.
 
+An assistant we did not write showed one more. Claude passed the user's usual budget on as `max_total`, which is meant for a price the user names. So "make it two" was refused, although nobody had set a limit. The description of `max_total` and the server's instructions now tell the two apart.
+
 ## Orders over time
 
 `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`. Each active order has one timer. The next step's time is also stored, so after a restart or a sleep the status is corrected when the order is read. A normal order takes about three minutes, so it can be watched in a demo.
@@ -125,7 +127,7 @@ The owner makes a link in the cart. Friends who open it see the cart and the men
 ## How it is tested
 
 - **Tests** run on a real, temporary Postgres, because the double-order checks mean nothing on a database that handles one request at a time. A scripted model plays a badly behaved AI, to show that the code still stops it.
-- **Evals** (`npm run evals`) hold full conversations with Genie on 47 tasks. The judge is code, not another model.
+- **Evals** (`npm run evals`) hold full conversations with Genie on 47 tasks. The judge is code, not another model. Claude Code can do the same tasks with nothing but our MCP server, which shows what the rules on the server are worth without Genie's prompt and checks.
 
 ## Trade-offs
 

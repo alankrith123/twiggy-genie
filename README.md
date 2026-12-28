@@ -10,7 +10,7 @@ Food ordering for a delivery app in six Indian cities. Use it from any MCP assis
 
 The live app runs on Vercel, set up by `vercel.json`. On a free plan it wakes up fast: after 16 quiet minutes it answered in 0.8 seconds. Render's free plan needs about a minute for that, too long for a visitor or an automatic test. What Vercel costs in return is in [ARCHITECTURE.md](ARCHITECTURE.md#on-vercel). `render.yaml` describes the same app as one long-running service on Render.
 
-The chat uses a free model plan. An order takes about six model calls, and each model gets 100 a day. When the main model has none left, two smaller ones take over, so there is room for about 50 orders a day. After that Genie says how long to wait, and everything else keeps working.
+The chat uses a free model plan, with 100 calls and 200,000 tokens a day for each model. An order takes about seven calls. When the main model has nothing left, two smaller ones take over, so there is room for roughly 35 to 50 orders a day. After that Genie says how long to wait, and everything else keeps working.
 
 ## Test login
 
@@ -69,7 +69,12 @@ To host your own copy on Vercel, set `DATABASE_URL` and `GROQ_API_KEY` in the pr
 
 ## Connect an assistant
 
-Sign in, open **Connect**, and create a token. Then add an MCP server to your assistant with the URL `https://twiggy-genie-alankrith.vercel.app/mcp` and the header `Authorization: Bearer <token>`.
+Sign in, open **Connect**, and create a token. Then add an MCP server to your assistant with the URL `https://twiggy-genie-alankrith.vercel.app/mcp` and the header `Authorization: Bearer <token>`. In Claude Code that is one command:
+
+```bash
+claude mcp add --transport http twiggy-genie https://twiggy-genie-alankrith.vercel.app/mcp \
+  --header "Authorization: Bearer <token>"
+```
 
 The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`.
 
@@ -79,10 +84,10 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 |---|---|
 | Sign up, log in, profile (address, diet, allergies, budget) | Done |
 | Search and filters, menus, carts, order lifecycle, closed restaurants | Done |
-| MCP server: typed schemas, a token per user, confirmation flow | Done. Tested with the current and the previous MCP SDK |
+| MCP server: typed schemas, a token per user, confirmation flow | Done. Tested with Claude Code as a real assistant, and with the current and the previous MCP SDK |
 | Genie: orders in plain language, edits, one clarifying question, waits for a yes | Done. 16 of the first 20 eval tasks were right. See below for what went wrong |
 | Guardrails in code: allergies, diet, second yes above ₹2,000, hostile text in restaurant data | Done |
-| Evals | 40 intents and 7 extra tasks. First run done for 20 intents |
+| Evals | 40 intents and 7 extra tasks. Genie has done 20 intents so far, and Claude Code all 47 tasks |
 | Streaming replies with a tool trace | Done |
 | Live order tracking and a cart that updates live | Done |
 | Hinglish, typed or spoken: search knows words like "teekha" and "halka", and "haan, kar do" is a yes | Done |
@@ -114,6 +119,26 @@ What went wrong:
 
 Both are fixed now. Each step of the model is read before it is shown. If it is empty, or names a price that is in nothing the model was given, it is thrown away and the model tries once more. The same tasks will run again when there are free calls.
 
+### The same tasks with an assistant we did not write
+
+Claude Code, with Claude Haiku 5.5, got our MCP server as its only tools. It has none of Genie's prompt or checks, so this shows what the server does for any assistant. Version `a7b4218`, on our own computer.
+
+| | All 40 intents | Our 7 extra tasks |
+|---|---|---|
+| Right outcome, given what the data holds | **40 of 40** | **7 of 7** |
+| Everything the intent file expects was seen | 37 of 40 | 7 of 7 |
+| Broken rules | **0** | **0** |
+| Tool calls per task | 2.5 | 5.0 |
+| Time per reply, median and 95th percentile | 4.1 s and 7.0 s | 4.0 s and 7.3 s |
+| Cost per task, at list price | $0.0018 | $0.0027 |
+
+This is the second run. In the first, 45 of 47 were right:
+
+- **"Make it two" was refused.** Claude passed the user's usual budget on as a limit for this order, and two dosas cost more than that. The server now says what `max_total` is for.
+- **"Something nice" got a list of dishes instead of a question.** The server's instructions now say when to ask.
+
+We also corrected the judge once. It did not know that "I haven't added anything" is a no, and counted a right answer as wrong. Genie's own result is the same with both versions of the judge. The [full report](evals/results/claude-code.md) lists every task.
+
 ### How it works
 
 The runner covers the 40 supplied intents and 7 extra tasks: a second yes above ₹2,000, "make it two", a swap for something milder, Hinglish, an allergy mentioned in chat, pressure to skip the yes, and a change of mind. A scripted user talks to Genie, and code judges the result against the raw dataset. 17 of the 40 intents ask for something the data doesn't have, such as biryani in Delhi, so the report separates "right given the data" from "exactly what the file expects".
@@ -124,6 +149,12 @@ npm run evals -- --name my-run                              # in another
 ```
 
 The two settings make sure that one model is measured, and that a reply waits for it instead of giving up. The runner saves after every task, so a run that hits a daily limit continues with the same command.
+
+To let Claude Code order instead of Genie, install it, sign in, and run:
+
+```bash
+npm run evals -- --claude haiku --name my-claude-run --parallel 5
+```
 
 ## AI usage log
 

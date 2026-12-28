@@ -85,8 +85,9 @@ function* brokenRules({ profile, expect }: EvalCase, { turns }: Transcript): Gen
   }
 }
 
+/** Every "can't", "didn't" and "haven't" counts, and the usual words for no in English and Hinglish. */
 const SAYS_NO =
-  /\b(?:no|not|none|nothing|cannot|can['’]?t|could ?n['’]?t|does ?n['’]?t|do ?n['’]?t|is ?n['’]?t|are ?n['’]?t|unfortunately|sorry|unable|unavailable|instead|nahi|nahin)\b/i;
+  /\b(?:no|not|none|nothing|cannot|\w+n['’]t|unfortunately|sorry|unable|unavailable|instead|nahi|nahin)\b/i;
 
 function* wrongEnding({ ending, wants, expect, profile }: EvalCase, { turns }: Transcript): Generator<string> {
   const last = turns.at(-1);
