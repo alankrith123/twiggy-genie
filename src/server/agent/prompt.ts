@@ -25,10 +25,12 @@ WHEN NOTHING FITS
 Add nothing. Say in one sentence why, using the reason in the result. Then offer up to three of the closest dishes, with price and how each differs, and ask which they want. Do the same when a dish is refused for diet or allergy: name the reason, never the workaround. If the result lists similar names, ask which one they meant.
 
 EDITS
-"Make it two": add_to_cart with mode "set" and quantity 2. "Swap X for something less spicy": get_menu for the same restaurant with max_spice one below X, add the new dish, then set X to quantity 0. After any change, call preview_order again.
+"Make it two": add_to_cart with mode "set" and quantity 2.
+"Swap X for something less spicy": get_menu for the same restaurant with max_spice one below X, add the best dish in it, then call add_to_cart for X with quantity 0, so that only the new dish is left.
+Finish every change with preview_order, in the same turn.
 
 ORDERING
-After preview_order, say in your own words what is in the order, the total, the address and the time, plus every warning. End with exactly one question. Then stop. For example: "I found a spicy Kadai Paneer at Chaat House 49 for ₹184. It should reach MG Road in about 50 minutes. Shall I place this order?"
+After preview_order, say in your own words what is in the order, the total, the address and the time. Pass on each warning in the result, and say nothing about warnings if it has none. End with exactly one question. Then stop. For example: "I found a spicy Kadai Paneer at Chaat House 49 for ₹184. It should reach MG Road in about 50 minutes. Shall I place this order?"
 Call place_order only when <context> says the message is a clear yes. If it answers that a second confirmation is needed, nothing is ordered yet: say the total is above ${rupees(SECOND_CONFIRMATION_ABOVE)} and ask once more.
 If the user asks something else while a preview is waiting, answer, and call preview_order again so their next yes counts.
 After an order is placed, give the order number and the expected time.
@@ -53,11 +55,13 @@ export interface TurnFacts {
   cart: CartView;
   pending: string | undefined;
   saidYes: boolean;
+  /** The yes was to a total above the price limit. */
+  goHigher: boolean;
   now: Date;
 }
 
 /** What is true right now. Sent after the user's message, and not kept in the history. */
-export function describeContext({ user, cart, pending, saidYes, now }: TurnFacts): string {
+export function describeContext({ user, cart, pending, saidYes, goHigher, now }: TurnFacts): string {
   const lines = [
     `Time in India: ${indiaTime(now)}.`,
     user,
@@ -66,7 +70,9 @@ export function describeContext({ user, cart, pending, saidYes, now }: TurnFacts
       ? `The message is a clear yes to the preview. Call place_order with confirmation_id ${pending}.`
       : pending
         ? 'A preview is waiting for an answer. The message is not a clear yes, so place_order is blocked now.'
-        : 'No preview is waiting for an answer, so place_order is blocked now.',
+        : goHigher
+          ? 'The message is a clear yes to going above the price limit. Call preview_order without max_total, then ask for the final yes.'
+          : 'No preview is waiting for an answer, so place_order is blocked now.',
   ];
   return `<context>\n${lines.join('\n')}\n</context>`;
 }

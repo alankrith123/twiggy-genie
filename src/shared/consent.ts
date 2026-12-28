@@ -66,6 +66,16 @@ export function pendingConfirmation(history: UIMessage[]): string | undefined {
   return pending;
 }
 
+/** True if Genie's last message said that the order costs more than the limit. A yes then means: go higher. */
+export function askedToGoHigher(history: UIMessage[]): boolean {
+  const last = history.at(-1);
+  if (last?.role !== 'assistant') return false;
+  const preview = last.parts
+    .filter(isToolUIPart)
+    .findLast((part) => part.state === 'output-available' && getToolName(part) === 'preview_order');
+  return readToolOutput(preview?.output).data.error === 'OVER_LIMIT';
+}
+
 function asId(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }

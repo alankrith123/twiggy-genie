@@ -85,7 +85,8 @@ export function describeCart(cart: CartView): string {
         `${item.quantity} x ${item.dish_id} ${item.name}: ${rupees(item.unit_price)} each, ${item.veg_type}, ` +
         `spice ${item.spice_level}${describeAllergens(item.allergens)}`,
     ),
-    ...describeWarnings(cart),
+    // Not "tell the user": in the middle of a swap that made a model stop half way.
+    ...cart.warnings.map((warning) => `Note: ${warning}`),
   );
 }
 
@@ -100,7 +101,7 @@ function describePreview(preview: PreviewView): string {
       `to ${preview.address} in about ${preview.eta_minutes} minutes.`,
     preview.needs_second_confirmation &&
       `Above ${rupees(SECOND_CONFIRMATION_ABOVE)}, so after a yes they will be asked once more.`,
-    ...describeWarnings(preview),
+    ...preview.warnings.map((warning) => `Tell the user: ${warning}`),
   );
 }
 
@@ -114,10 +115,6 @@ function describeOrder(order: OrderView): string {
 
 function describeItems(items: { quantity: number; name: string }[]): string {
   return items.map((item) => `${item.quantity} x ${item.name}`).join(', ');
-}
-
-function describeWarnings({ warnings }: CartView): string[] {
-  return warnings.map((warning) => `Tell the user: ${warning}`);
 }
 
 function describePlace(place: RestaurantView): string {

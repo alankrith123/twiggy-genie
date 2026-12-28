@@ -13,7 +13,7 @@ import {
 } from 'ai';
 import { allergensToAvoid, statedDiet } from '../../shared/avoid';
 import { BUSY, readToolOutput, textOf, type GenieMessage } from '../../shared/chat';
-import { asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
+import { askedToGoHigher, asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
 import { CartView } from '../../shared/schemas';
 import { BusyError, type ModelFactory } from './model';
 import { GENIE_PROMPT, aboutUser, describeContext } from './prompt';
@@ -28,6 +28,8 @@ export interface TurnInput {
   models: ModelFactory;
   mcpUrl: string;
   token: string;
+  /** The usual budget in the profile. */
+  budget: number;
   /** From our database, never from the browser: the check for a "yes" reads it. */
   history: UIMessage[];
   message: UIMessage;
@@ -54,11 +56,13 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
     const latest = said.at(-1) ?? '';
     const pending = pendingConfirmation(turn.history);
     const saidYes = isClearYes(latest);
+    const goHigher = saidYes && askedToGoHigher(turn.history);
     const context = describeContext({
       user: aboutUser(mcp.instructions),
       cart: CartView.parse(readToolOutput(cartResult).data),
       pending,
       saidYes,
+      goHigher,
       now: new Date(),
     });
 
@@ -79,7 +83,7 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
         { role: 'user', content: `${latest}\n\n${context}` },
       ],
       tools,
-      experimental_refineToolInput: rememberLimits(said),
+      experimental_refineToolInput: rememberLimits(said, turn.budget, goHigher),
       toolApproval: ({ toolCall }) => {
         if (toolCall.toolName === 'place_order') {
           const { confirmation_id: id } = (toolCall.input ?? {}) as { confirmation_id?: unknown };
@@ -146,8 +150,11 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
 /**
  * If the user said "no peanuts" or "I am vegetarian" anywhere in this chat, every search, every dish
  * added and every preview carries that limit, even when the model forgets to pass it on.
+ *
+ * A price limit is only one if the user named it. Models also pass on the usual budget, which the server
+ * just warns about, and then keep asking the same question. It ends when the user agrees to go higher.
  */
-function rememberLimits(said: string[]) {
+function rememberLimits(said: string[], budget: number, goHigher: boolean) {
   const avoid = said.flatMap(allergensToAvoid);
   const diet = said.map(statedDiet).findLast((stated) => stated !== undefined);
   const apply = (raw: unknown) => {
@@ -160,7 +167,13 @@ function rememberLimits(said: string[]) {
       ...(diet && !input.diet && { diet }),
     };
   };
-  return { search_restaurants: apply, add_to_cart: apply, preview_order: apply };
+  const namedBudget = said.some((text) => new RegExp(`(?<!\\d)${budget}(?!\\d)`).test(text.replaceAll(',', '')));
+  const applyToTotal = (raw: unknown) => {
+    const { max_total: limit, ...input } = apply(raw) as Record<string, unknown>;
+    const isLimit = limit != null && !goHigher && (Number(limit) !== budget || namedBudget);
+    return isLimit ? { ...input, max_total: limit } : input;
+  };
+  return { search_restaurants: apply, add_to_cart: apply, preview_order: applyToTotal };
 }
 
 function tokensOf(usage: LanguageModelUsage) {

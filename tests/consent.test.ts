@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai';
 import { describe, expect, it } from 'vitest';
-import { asksToCancel, isClearYes, pendingConfirmation } from '../src/shared/consent';
+import { askedToGoHigher, asksToCancel, isClearYes, pendingConfirmation } from '../src/shared/consent';
 
 describe('isClearYes', () => {
   it.each([
@@ -96,5 +96,13 @@ describe('pendingConfirmation', () => {
     ['a preview is only quoted by the user', [{ ...genie(['preview_order', preview]), role: 'user' as const }]],
   ])('is nothing when %s', (_, history) => {
     expect(pendingConfirmation(history as UIMessage[])).toBeUndefined();
+  });
+
+  it('is told apart from being asked to go above a price limit', () => {
+    const over = refused({ error: 'OVER_LIMIT', total: 343 });
+    expect(askedToGoHigher([user, genie(['preview_order', over])])).toBe(true);
+    expect(askedToGoHigher([genie(['preview_order', over], ['preview_order', preview])])).toBe(false);
+    expect(askedToGoHigher([genie(['preview_order', over]), user])).toBe(false);
+    expect(askedToGoHigher([])).toBe(false);
   });
 });
