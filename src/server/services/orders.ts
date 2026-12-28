@@ -221,7 +221,7 @@ async function issueConfirmation(ctx: Ctx, db: Db, user: User, draft: Draft, ste
     step,
     expiresAt,
   });
-  return { confirmation_id: id, expires_at: expiresAt.toISOString() };
+  return { confirmation_id: id, expires_at: timeInIndia(expiresAt) };
 }
 
 /** The second-step id place_order gave out for this exact cart, if it can still be used. */
@@ -240,7 +240,7 @@ async function openSecondConfirmation(ctx: Ctx, user: User, draft: Draft) {
     )
     .orderBy(desc(confirmations.expiresAt))
     .limit(1);
-  return open && { confirmation_id: open.id, expires_at: open.expiresAt.toISOString() };
+  return open && { confirmation_id: open.id, expires_at: timeInIndia(open.expiresAt) };
 }
 
 /** Marks a confirmation as used. If anything later in the transaction fails, that is undone too. */
@@ -320,12 +320,17 @@ async function loadOrders(db: Db, where: SQL | undefined, limit: number): Promis
     total: order.total,
     address: order.address,
     eta_minutes: order.prepMinutes + order.travelMinutes,
-    placed_at: order.placedAt.toISOString(),
+    placed_at: timeInIndia(order.placedAt),
     timeline: events
       .filter((event) => event.orderId === order.id)
-      .map((event) => ({ status: event.status, at: event.at.toISOString() })),
+      .map((event) => ({ status: event.status, at: timeInIndia(event.at) })),
     can_cancel: CAN_CANCEL.includes(order.status),
   }));
+}
+
+/** Assistants read a time out as it is, and with UTC every order in India seems to be five hours off. */
+function timeInIndia(when: Date): string {
+  return `${new Date(when.getTime() + 330 * 60_000).toISOString().slice(0, 19)}+05:30`;
 }
 
 /** Short enough to read out, with no letters that look like digits. */

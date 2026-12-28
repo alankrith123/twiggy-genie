@@ -331,6 +331,19 @@ describe('order lifecycle', () => {
     expect(minutes).toBeLessThan(5);
   });
 
+  it('gives every time as the clock shows it in India, because assistants read it out as it is', async () => {
+    const user = await userWithCart();
+    const now = world.ctx.now();
+    const { confirmation_id, expires_at } = await preview(user);
+    const { placed_at, timeline } = await place(user, confirmation_id);
+    const inIndia = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' });
+    expect(placed_at.slice(11)).toBe(`${inIndia}+05:30`);
+    expect(timeline[0]?.at).toBe(placed_at);
+    const seconds = (when: string | Date) => Math.floor(new Date(when).getTime() / 1000);
+    expect(seconds(placed_at)).toBe(seconds(now));
+    expect(seconds(expires_at)).toBe(seconds(now) + 10 * 60);
+  });
+
   it('is up to date in a list too, when nothing moved it on in the meantime', async () => {
     const user = await userWithCart();
     await place(user, (await preview(user)).confirmation_id);

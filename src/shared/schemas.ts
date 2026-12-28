@@ -362,7 +362,10 @@ export const PreviewInput = lenient(
       .number()
       .positive()
       .optional()
-      .describe('The most the user said they would pay for this order, e.g. 300 for "under 300"'),
+      .describe(
+        'The most the user said they would pay for this order, e.g. 300 for "under 300". Leave it out if they named ' +
+          'no price: the usual budget is not a limit, going above it only gives a warning.',
+      ),
     ...limits,
   },
   (input) => {

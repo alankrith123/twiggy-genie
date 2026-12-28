@@ -82,7 +82,7 @@ So Genie shows the model its own copy of the tools, in `src/server/agent/tools.t
 
 A first reply on the live site now takes about 2.5 seconds. The MCP server still checks every call against the real schema, and outside assistants still get the full descriptions and results.
 
-The first eval run showed two more habits. Asked for a dish the user is allergic to, the model skipped the search and offered dishes and prices it had made up. And sometimes it stopped without a word, even after a yes. So each step is now read before it is shown or run, in `src/server/agent/check.ts`. If it is empty, or names a price that is in nothing the model was given, it is thrown away and the model tries once more. The cost is that words appear when their step is complete, about 0.2 seconds later.
+The first eval run showed two more habits. Asked for a dish the user is allergic to, the model skipped the search and offered dishes and prices it had made up. And sometimes it stopped without a word, even after a yes. So each step is now read before it is shown or run, in `src/server/agent/check.ts`. If it is empty, or names a price that is in nothing the model was given, it is thrown away and the model tries once more. The cost is that words wait until their step is complete, about 0.2 seconds, and then flow in within half a second.
 
 ## Orders over time
 
