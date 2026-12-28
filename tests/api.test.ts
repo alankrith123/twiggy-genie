@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createApp } from '../src/server/app';
 import { tokens, users } from '../src/server/db/schema';
 import { securityHeaders } from '../src/server/http';
@@ -286,6 +286,24 @@ it('answers health checks without the database, and unknown paths with JSON', as
   const missing = await api.call('GET', '/api/nothing');
   expect(missing).toMatchObject({ status: 404, body: { error: 'NOT_FOUND' } });
   expect(missing.headers.get('x-powered-by')).toBeNull();
+});
+
+it('counts each visitor alone, also behind the proxies of Render', async () => {
+  const live = await startServer({ production: true });
+  onTestFinished(() => live.close());
+  onTestFinished(() => void vi.unstubAllEnvs());
+  /** The limit's header holds a hash of who was counted. */
+  const counted = async (headers: Record<string, string>) =>
+    /pk=:(.+):/.exec((await live.call('GET', '/api/group', { headers })).headers.get('ratelimit-policy')!)![1];
+  const throughRender = (address: string) =>
+    counted({ 'CF-Connecting-IP': address, 'X-Forwarded-For': `${address}, 172.71.0.1, 10.0.0.1` });
+
+  // On other hosts anyone can send that header, and must not get a fresh count for it.
+  expect(await throughRender('203.0.113.7')).toBe(await throughRender('203.0.113.8'));
+  expect(await counted({ 'X-Forwarded-For': '203.0.113.7' })).not.toBe(await counted({ 'X-Forwarded-For': '203.0.113.8' }));
+  vi.stubEnv('RENDER', 'true');
+  expect(await throughRender('203.0.113.7')).not.toBe(await throughRender('203.0.113.8'));
+  expect(await throughRender('203.0.113.7')).toBe(await throughRender('203.0.113.7'));
 });
 
 it('gives the pages Vercel serves the same headers as our own server', async () => {

@@ -1,6 +1,6 @@
 import { OAuthError } from '@modelcontextprotocol/server';
 import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { ZodError } from 'zod';
 import type { User } from './db/schema';
 import { RuleError, type Ctx } from './services/context';
@@ -80,6 +80,14 @@ function isSameOrigin(req: Request): boolean {
 
 // ---------------------------------------------------------------- limits, headers, errors
 
+/**
+ * On Render everyone comes through the same proxies, so the nearest address says nothing. Cloudflare stands in
+ * front there, names the visitor in this header and refuses a made-up one. Elsewhere anyone could send it.
+ */
+function visitor(req: Request): string {
+  return ipKeyGenerator((process.env.RENDER && req.get('CF-Connecting-IP')) || req.ip!);
+}
+
 /** Counts by address, or by account once requireUser has run. */
 export function limitRequests(options: {
   perMinutes: number;
@@ -91,7 +99,7 @@ export function limitRequests(options: {
     windowMs: options.perMinutes * 60_000,
     limit: options.max,
     skipSuccessfulRequests: options.failuresOnly ?? false,
-    ...(options.by === 'user' && { keyGenerator: (_req: Request, res: Response) => authOf(res).user.id }),
+    keyGenerator: (req, res) => (options.by === 'user' ? authOf(res).user.id : visitor(req)),
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { error: 'TOO_MANY_REQUESTS', message: 'Too many requests. Wait a little and try again.' },
