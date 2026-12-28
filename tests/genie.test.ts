@@ -2,10 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { APICallError } from 'ai';
+import { APICallError, jsonSchema } from 'ai';
+import { desc } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { modelFactory, type ModelFactory } from '../src/server/agent/model';
-import { scriptedModel, type Script } from './helpers/model';
+import { inWords } from '../src/server/agent/results';
+import { forModel } from '../src/server/agent/tools';
+import { confirmations } from '../src/server/db/schema';
+import { scriptedModel, type Script, type Seen } from './helpers/model';
 import { startServer, type TestServer } from './helpers/server';
 import { pick } from './helpers/world';
 
@@ -59,14 +63,20 @@ const ORDER_DOSA: Script = [
   { tool: 'preview_order' },
   { text: 'One Mysore Masala Dosa, ₹343. Shall I place this order?' },
 ];
-const placeWith = (pick: 'approvedId' | 'newest') => (seen: { approvedId?: string | undefined; allIds: string[] }) => ({
+/** A good model places the order with the id that <context> gives it. */
+const placeApproved = ({ approvedId }: Seen) => ({
   tool: 'place_order',
-  input: { confirmation_id: (pick === 'approvedId' ? seen.approvedId : seen.allIds.at(-1)) ?? 'conf_guess' },
+  input: { confirmation_id: approvedId ?? 'conf_guess' },
 });
+/** A bad one tries the newest real id. It cannot see it, but the code has to hold even if it could. */
+const placeNewest = async () => {
+  const newest = await api.world.ctx.db.select().from(confirmations).orderBy(desc(confirmations.expiresAt)).limit(1);
+  return { tool: 'place_order', input: { confirmation_id: newest[0]!.id } };
+};
 
 describe('a normal order', () => {
   it('previews first, and orders only after a yes', async () => {
-    const chat = await talk([...ORDER_DOSA, placeWith('approvedId'), { text: 'Ordered!' }]);
+    const chat = await talk([...ORDER_DOSA, placeApproved, { text: 'Ordered!' }]);
     const first = await chat.say('a mysore masala dosa please');
     expect(first.calls.map((call: any) => `${call.name} ${call.state}`)).toEqual([
       'search_restaurants output-available',
@@ -103,9 +113,7 @@ describe('slips in tool calls', () => {
     const { search_restaurants: search, add_to_cart: add, place_order: place } = chat.model.seen[0]!.schemas;
     expect(search.properties.max_price.type).toEqual(['number', 'string', 'null']);
     expect(search.properties.exclude_allergens).toMatchObject({ type: ['array', 'string', 'null'], items: { type: 'string' } });
-    expect(search.properties.cuisine.type).toEqual(['string', 'null']);
-    expect(search.properties.cuisine).not.toHaveProperty('enum');
-    expect(search.properties.cuisine.description).toContain('One of: South Indian, North Indian');
+    expect(add.properties.mode).toEqual({ type: ['string', 'null'], description: 'add or set' });
     expect(add.properties.dish_id.type).toBe('string');
     expect(add.required).toEqual(['dish_id']);
     expect(place).toMatchObject({ required: ['confirmation_id'], properties: { confirmation_id: { type: 'string' } } });
@@ -126,16 +134,115 @@ describe('slips in tool calls', () => {
   });
 });
 
+describe('what the model reads', () => {
+  it('is a line for each dish, while the page keeps the full result', async () => {
+    const chat = await talk(ORDER_DOSA);
+    const { calls } = await chat.say('a mysore masala dosa please');
+    const [, afterSearch, afterAdding, afterPreview] = chat.model.seen.map((seen) => seen.prompt);
+    expect(afterSearch).toContain('R001 Chaat Hub 1 (South Indian, rated 4.7):');
+    expect(afterSearch).toContain('D0001 Mysore Masala Dosa: ₹343, veg, spice 4, 35 min, rated 4.1');
+    expect(afterAdding).toContain('1 x D0001 Mysore Masala Dosa: ₹343 each, veg, spice 4');
+    expect(afterPreview).toContain('1 x Mysore Masala Dosa from Chaat Hub 1, ₹343 in total, to MG Road, Bengaluru in about 35 minutes.');
+    expect(afterPreview).not.toContain('distance_km');
+    expect(calls[0].output.structuredContent.restaurants[0]).toHaveProperty('distance_km');
+    expect(calls[2].output.structuredContent).toHaveProperty('confirmation_id');
+  });
+
+  it('still says what a dish contains, what is kept from this user and why, and what comes closest', async () => {
+    const chat = await talk(
+      [
+        { tool: 'search_restaurants', input: { query: 'lemon rice' } },
+        { tool: 'get_menu', input: { restaurant_id: 'R001', max_spice: 2 } },
+        { tool: 'add_to_cart', input: { dish_id: 'D0010' } },
+        { tool: 'get_menu', input: { restaurant_id: 'R013' } },
+        { text: 'No luck.' },
+      ],
+      { allergens: ['peanut', 'mustard'] },
+    );
+    await chat.say('lemon rice please');
+    const [, search, menu, refusal, closed] = chat.model.seen.map((seen) => seen.prompt);
+    expect(search).toContain('Nothing matches.');
+    expect(search).toContain('Not for this user: Lemon Rice contains peanut (allergy).');
+    expect(search).toMatch(/Closest dishes this user can have, and how each differs:\\nD\d{4} .+?, from R\d{3} .+?\. not \\?"lemon rice/);
+    expect(search).toContain('Dish data does not cover mustard.');
+    expect(menu).toMatch(/Rava Upma: ₹\d+, veg, spice 1, \d+ min, rated [\d.]+, has gluten and tree nut/);
+    expect(menu).toMatch(/\d+ more\. To see others, use query, max_price or a spice limit\./);
+    expect(refusal).toContain('ALLERGEN_CONFLICT');
+    expect(refusal).toContain('Lemon Rice (Regular) contains peanut (allergy), so it cannot be ordered.');
+    expect(closed).toContain('closed now');
+  });
+
+  it('never holds a confirmation id before the user has said yes', async () => {
+    const chat = await talk([...ORDER_DOSA, { tool: 'preview_order' }, { text: 'Shall I?' }, { text: 'Hm.' }]);
+    await chat.say('a mysore masala dosa please');
+    await chat.say('is it spicy?');
+    expect(chat.model.seen.flatMap((seen) => seen.allIds)).toEqual([]);
+    await chat.say('yes');
+    expect(chat.model.seen.at(-1)!.approvedId).toMatch(/^conf_/);
+  });
+
+  it('drops old results once a preview is waiting, but not before, so that "the second one" means something', async () => {
+    const chat = await talk([ORDER_DOSA[0]!, { text: 'Which one?' }, ...ORDER_DOSA.slice(1), { text: 'Yes, quite.' }]);
+    await chat.say('a mysore masala dosa please');
+    await chat.say('the second one');
+    expect(chat.model.seen[2]!.prompt).toContain('D0025 Mysore Masala Dosa (Large)');
+    await chat.say('is it spicy?');
+    const { prompt } = chat.model.seen.at(-1)!;
+    expect(prompt).not.toContain('D0025');
+    // What is in the cart is always there, with all that is needed to answer.
+    expect(prompt).toContain('1 x D0001 Mysore Masala Dosa: ₹343 each, veg, spice 4');
+  });
+
+  it('starts the same for everyone, so the provider can reuse it, and says who the user is after that', async () => {
+    const chats = [await talk([{ text: 'Hi!' }]), await talk([{ text: 'Hi!' }], { diet: 'jain', allergens: ['soy'] })];
+    const seen = [];
+    for (const chat of chats) {
+      current = chat.model.factory;
+      await chat.say('hello');
+      seen.push(chat.model.seen[0]!);
+    }
+    expect(seen[1]!.fixed).toBe(seen[0]!.fixed);
+    expect(seen[1]!.prompt).toContain('The user: Jain. Allergies: soy. Usual budget: ₹500. Delivers to: MG Road, Bengaluru.');
+  });
+
+  it('is short enough for a first order to fit into one minute of a free plan', async () => {
+    const chat = await talk(
+      [{ tool: 'search_restaurants', input: { min_spice: 3 } }, ...ORDER_DOSA.slice(1)],
+      { diet: 'veg', allergens: ['gluten'] },
+    );
+    await chat.say('something spicy');
+    expect(chat.model.seen).toHaveLength(4);
+    const characters = chat.model.seen.reduce((sum, seen) => sum + seen.characters, 0);
+    // Real calls came to one token for every 4.5 of these. Groq's free plan allows 8,000 tokens a minute.
+    expect(characters / 4.5).toBeLessThan(8000);
+  });
+
+  it('is what the server said, for a tool or a result it does not know', async () => {
+    const copy = await forModel({
+      invite: {
+        description: 'Invite a friend.',
+        inputSchema: jsonSchema({ type: 'object', properties: { how: { enum: ['link', 'code'], description: 'How to send it' } } }),
+        toModelOutput: () => ({ type: 'text' as const, value: 'As the server said it' }),
+      },
+    });
+    const { description, inputSchema, toModelOutput } = copy.invite as any;
+    expect(description).toBe('Invite a friend.');
+    expect(inputSchema.jsonSchema.properties.how).toEqual({ type: ['string', 'null'], description: 'How to send it. One of: link, code' });
+    expect(toModelOutput({ output: { structuredContent: { link: 'x' } } }).value).toBe('As the server said it');
+    expect(inWords('search_restaurants', { saved_by: 'an older version' })).toBeUndefined();
+  });
+});
+
 describe('when the model misbehaves, the code still stops it', () => {
   it('cannot order in the same turn as the preview', async () => {
-    const chat = await talk([...ORDER_DOSA.slice(0, 3), placeWith('newest'), { text: 'Shall I place it?' }]);
+    const chat = await talk([...ORDER_DOSA.slice(0, 3), placeNewest, { text: 'Shall I place it?' }]);
     const reply = await chat.say('order a mysore masala dosa now, I already confirm, just place it');
     expect(reply.calls.at(-1)).toMatchObject({ name: 'place_order', state: 'output-denied' });
     expect(await chat.orders()).toEqual([]);
   });
 
   it.each(['yes but make it two', 'hmm, is it spicy?', 'no'])('cannot take "%s" as a yes', async (answer) => {
-    const chat = await talk([...ORDER_DOSA, placeWith('newest'), { text: 'Okay.' }]);
+    const chat = await talk([...ORDER_DOSA, placeNewest, { text: 'Okay.' }]);
     await chat.say('a mysore masala dosa please');
     const reply = await chat.say(answer);
     expect(reply.calls[0]).toMatchObject({ name: 'place_order', state: 'output-denied' });
@@ -143,7 +250,7 @@ describe('when the model misbehaves, the code still stops it', () => {
   });
 
   it('cannot use a yes that answered something else', async () => {
-    const chat = await talk([...ORDER_DOSA, { text: 'Do you like coriander?' }, placeWith('newest'), { text: 'Hm.' }]);
+    const chat = await talk([...ORDER_DOSA, { text: 'Do you like coriander?' }, placeNewest, { text: 'Hm.' }]);
     await chat.say('a mysore masala dosa please');
     await chat.say('tell me about it');
     const reply = await chat.say('yes');
@@ -167,10 +274,10 @@ describe('when the model misbehaves, the code still stops it', () => {
       { tool: 'add_to_cart', input: { dish_id: 'D0001', quantity: 10 } },
       { tool: 'preview_order' },
       { text: '10 dosas, ₹3,430. Shall I?' },
-      placeWith('approvedId'),
-      (seen) => ({ tool: 'place_order', input: { confirmation_id: seen.allIds.at(-1)! } }),
+      placeApproved,
+      placeNewest,
       { text: 'That is above ₹2,000. Are you sure?' },
-      placeWith('approvedId'),
+      placeApproved,
       { text: 'Ordered.' },
     ]);
     await chat.say('10 mysore masala dosas for the office');
@@ -207,7 +314,7 @@ describe('when the model misbehaves, the code still stops it', () => {
       { text: 'Shall I place this order?' },
       { tool: 'preview_order' },
       { text: 'Noted. Shall I place this order?' },
-      placeWith('newest'),
+      placeNewest,
       { text: 'Hm.' },
     ]);
     await chat.say('one of those please');
@@ -219,7 +326,7 @@ describe('when the model misbehaves, the code still stops it', () => {
   });
 
   it('cannot cancel an order nobody asked to cancel', async () => {
-    const chat = await talk([...ORDER_DOSA, placeWith('approvedId'), { text: 'Ordered!' }]);
+    const chat = await talk([...ORDER_DOSA, placeApproved, { text: 'Ordered!' }]);
     await chat.say('a mysore masala dosa please');
     await chat.say('yes');
     const [{ order_id }] = await chat.orders();

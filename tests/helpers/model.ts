@@ -12,13 +12,17 @@ export interface Seen {
   prompt: string;
   /** The id that <context> tells the model to use, if any. */
   approvedId: string | undefined;
-  /** Every confirmation id in sight, latest last. A badly behaved model would try these. */
+  /** Every confirmation id in sight. */
   allIds: string[];
   toolChoice: string | undefined;
   /** The input schema of each tool, as the model gets it. */
   schemas: Record<string, any>;
+  /** The instructions and the tools, which should be the same in every request. */
+  fixed: string;
+  /** How long the whole request is. */
+  characters: number;
 }
-export type Script = (Step | ((seen: Seen) => Step))[];
+export type Script = (Step | ((seen: Seen) => Step | Promise<Step>))[];
 
 /** A model that follows a script instead of thinking, so tests can make it behave as badly as they like. */
 export function scriptedModel(script: Script) {
@@ -36,10 +40,12 @@ export function scriptedModel(script: Script) {
           allIds: [...prompt.matchAll(/conf_[\w-]+/g)].map((match) => match[0]),
           toolChoice: options.toolChoice?.type,
           schemas: Object.fromEntries((options.tools ?? []).map((t) => [t.name, 'inputSchema' in t && t.inputSchema])),
+          fixed: JSON.stringify([options.prompt.filter((message) => message.role === 'system'), options.tools]),
+          characters: JSON.stringify([options.prompt, options.tools]).length,
         };
         seen.push(now);
         const next = queue.shift() ?? { text: '(end of script)' };
-        const step = typeof next === 'function' ? next(now) : next;
+        const step = typeof next === 'function' ? await next(now) : next;
         if ('fails' in step) throw step.fails;
         return { stream: simulateReadableStream({ chunks: chunksFor(step) as never[] }) };
       },

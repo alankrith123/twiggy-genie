@@ -15,8 +15,8 @@ import { BUSY, readToolOutput, textOf, type GenieMessage } from '../../shared/ch
 import { asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
 import { CartView } from '../../shared/schemas';
 import type { ModelFactory } from './model';
-import { GENIE_PROMPT, describeContext } from './prompt';
-import { forgiving } from './tools';
+import { GENIE_PROMPT, aboutUser, describeContext } from './prompt';
+import { forModel } from './tools';
 
 /**
  * One turn of Genie. It reaches the shop only through MCP, with the user's own token, exactly like an
@@ -34,8 +34,8 @@ export interface TurnInput {
 }
 
 const MAX_STEPS = 8;
-/** Older tool results are dropped. The cart itself is always sent fresh, so nothing is lost. */
-const KEEP_TOOL_RESULTS = 'before-last-5-messages';
+/** Drops tool results from before the last reply. The cart itself is always sent fresh. */
+const OLDER = 'before-last-5-messages';
 const MAX_MESSAGES = 24;
 
 export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageChunk>> {
@@ -46,7 +46,7 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
 
   try {
     const [tools, cartResult] = await Promise.all([
-      mcp.tools().then(forgiving),
+      mcp.tools().then(forModel),
       mcp.callTool({ name: 'view_cart' }),
     ]);
     const said = [...turn.history, turn.message].filter((m) => m.role === 'user').map(textOf);
@@ -54,6 +54,7 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
     const pending = pendingConfirmation(turn.history);
     const saidYes = isClearYes(latest);
     const context = describeContext({
+      user: aboutUser(mcp.instructions),
       cart: CartView.parse(readToolOutput(cartResult).data),
       pending,
       saidYes,
@@ -65,12 +66,14 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
     const model = turn.models((ms) => (waited += ms));
     const result = streamText({
       model,
-      instructions: [GENIE_PROMPT, mcp.instructions].filter(Boolean).join('\n\nABOUT THIS USER\n'),
+      instructions: GENIE_PROMPT,
       messages: [
         ...pruneMessages({
           messages: await convertToModelMessages(turn.history.slice(-MAX_MESSAGES), { tools }),
           reasoning: 'all',
-          toolCalls: KEEP_TOOL_RESULTS,
+          // Once there is a preview, the cart in <context> says it all. Before that, "the second one" may
+          // refer to a dish in the last search.
+          toolCalls: pending ? 'all' : OLDER,
         }),
         { role: 'user', content: `${latest}\n\n${context}` },
       ],
