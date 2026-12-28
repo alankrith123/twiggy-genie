@@ -88,8 +88,6 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 | Hinglish | Partly: Genie answers in it, and "haan, kar do" counts as a yes |
 | Memory of past orders: "my usual" works in the chat, on the start page and in any assistant | Done |
 | Voice: say your order or your yes, and Genie reads the answer aloud | Done. Tested in English and Hinglish, with speech made on a computer |
-| Memory of past orders: "my usual" works in the chat, on the start page and in any assistant | Done |
-| Voice: say your order or your yes, and Genie reads the answer aloud | Done. Tested in English and Hinglish, with speech made on a computer |
 | Suggestions by time of day, on the first screen | Done |
 | Group orders, suggestions by weather | Not built |
 

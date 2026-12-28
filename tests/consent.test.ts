@@ -21,12 +21,14 @@ describe('isClearYes', () => {
     'हाँ, ऑर्डर कर दो'.replace('ऑर्डर ', ''),
     '👍',
     'perfect, place it',
+    'Hanh, place the order.',
   ])('yes: %s', (text) => {
     expect(isClearYes(text)).toBe(true);
   });
 
   it.each([
     '',
+    'Hanh.',
     'no',
     'yes?',
     'yes but make it two',

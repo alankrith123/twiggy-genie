@@ -178,12 +178,13 @@ function Composer({ busy, asked, reading, onStopReading, onSend }: ComposerProps
 }
 
 function Welcome({ name, onSay }: { name: string; onSay(text: string): void }) {
-  const [usual, setUsual] = useState<UsualOrder>();
+  /** Undefined while loading. The ideas wait for it, so that no button moves away under a finger. */
+  const [usual, setUsual] = useState<UsualOrder | null>();
   useEffect(() => {
     // Only a shortcut: if it cannot be loaded, the page does without it.
     api.usual().then(
-      ([first]) => setUsual(first),
-      () => {},
+      ([first]) => setUsual(first ?? null),
+      () => setUsual(null),
     );
   }, []);
   const ideas = [...(usual ? [usualIdea(usual)] : []), ...ideasFor(new Date().getHours())];
@@ -192,15 +193,15 @@ function Welcome({ name, onSay }: { name: string; onSay(text: string): void }) {
     <div className="welcome">
       <h1>Hi {name.split(' ')[0]}, what do you feel like?</h1>
       <p className="muted">
-        Type it or say it, in English or Hinglish. Genie shows you the order first and buys nothing until you say
-        yes.
+        Type it or say it, in English or Hinglish. Genie shows you the order first and buys nothing until you say yes.
       </p>
       <div className="suggestions">
-        {ideas.map((idea) => (
-          <button key={idea} onClick={() => onSay(idea)}>
-            {idea}
-          </button>
-        ))}
+        {usual !== undefined &&
+          ideas.map((idea) => (
+            <button key={idea} onClick={() => onSay(idea)}>
+              {idea}
+            </button>
+          ))}
       </div>
     </div>
   );

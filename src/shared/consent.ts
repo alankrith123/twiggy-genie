@@ -23,7 +23,9 @@ const YES_WORDS = new Set(
 const NEUTRAL_WORDS = new Set(
   (
     'please pls plz thanks thank you now the my this that it is its i im am and then ji bhai yaar na order ' +
-    'all good great perfect fine right correct lets let us go do hai to sure thing genie of course quickly fast jaldi se'
+    'all good great perfect fine right correct lets let us go do hai to sure thing genie of course quickly fast jaldi se ' +
+    // How Whisper sometimes writes "haan". It is also what it makes of a grunt, so it is no yes on its own.
+    'hanh'
   ).split(' '),
 );
 
