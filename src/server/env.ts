@@ -29,6 +29,8 @@ const Env = z.object({
   LLM_BACKUP_BASE_URL: optional,
   LLM_BACKUP_API_KEY: optional,
   LLM_BACKUP_MODEL: optional,
+  /** This app's public address. Render sets it by itself, other hosts don't. */
+  RENDER_EXTERNAL_URL: optional,
 });
 
 const parsed = Env.safeParse(process.env);

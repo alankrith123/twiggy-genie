@@ -14,6 +14,14 @@ const server = app.listen(env.PORT, (error) => {
 // sometimes just as the next request is on its way, and that request then fails.
 server.keepAliveTimeout = 120_000;
 
+// Render's free plan puts the app to sleep after 15 minutes without a request, and waking it can take minutes.
+// A request to its own public address counts, so it asks itself. /healthz lets the database sleep.
+if (env.RENDER_EXTERNAL_URL) {
+  const address = `${env.RENDER_EXTERNAL_URL}/healthz`;
+  const ask = () => fetch(address, { signal: AbortSignal.timeout(30_000) }).then((response) => response.text());
+  setInterval(() => void ask().catch((error) => console.warn('Could not reach', address, error)), 10 * 60_000).unref();
+}
+
 async function shutDown() {
   server.close();
   // Open event streams would otherwise keep the process alive.

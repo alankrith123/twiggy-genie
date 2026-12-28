@@ -4,11 +4,12 @@ Food ordering for a delivery app in six Indian cities. Use it from any MCP assis
 
 > "something spicy under ₹300 in 30 minutes, no peanuts, I'm vegetarian"
 
-- **Live app:** https://twiggy-genie-alankrith.vercel.app
-- **MCP server:** https://twiggy-genie-alankrith.vercel.app/mcp
+- **Live app:** https://twiggy-genie-pi0z.onrender.com
+- **MCP server:** https://twiggy-genie-pi0z.onrender.com/mcp
+- **Second copy**, in case the first one does not answer: https://twiggy-genie-alankrith.vercel.app
 - **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
-The live app runs on Vercel, set up by `vercel.json`. On a free plan it wakes up fast: after 16 quiet minutes it answered in 0.8 seconds. Render's free plan needs about a minute for that, too long for a visitor or an automatic test. What Vercel costs in return is in [ARCHITECTURE.md](ARCHITECTURE.md#on-vercel). `render.yaml` describes the same app as one long-running service on Render.
+The live app is one service on Render, set up by `render.yaml`. The second copy is the same code on Vercel, set up by `vercel.json`. Both use one database, so your account, token, cart and orders are the same on both. What is different between them is in [ARCHITECTURE.md](ARCHITECTURE.md#where-it-runs).
 
 The chat uses a free model plan, with 100 calls and 200,000 tokens a day for each model. An order takes about seven calls. When the main model has nothing left, two smaller ones take over, so there is room for roughly 35 to 50 orders a day. After that Genie says how long to wait, and everything else keeps working.
 
@@ -27,7 +28,7 @@ You can also sign up with any email address. No email is sent.
 For the MCP server, get a fresh user and token without signing up:
 
 ```bash
-BASE=https://twiggy-genie-alankrith.vercel.app
+BASE=https://twiggy-genie-pi0z.onrender.com
 curl -X POST $BASE/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
@@ -66,16 +67,16 @@ The first start creates the tables and loads the dataset. Without `GROQ_API_KEY`
 | `LLM_LONGEST_WAIT_S` | no | The longest one reply may wait for a free model, in seconds. Default 45 |
 | `PORT` | no | Default 3000 |
 
-To host your own copy on Vercel, set `DATABASE_URL` and `GROQ_API_KEY` in the project's settings and run `vercel deploy --prod`.
+To host your own copy on Render, choose New, then Blueprint, and pick your fork. It asks for `DATABASE_URL` and `GROQ_API_KEY`. On Vercel, set these two in the project's settings and run `vercel deploy --prod`.
 
 ## Connect an assistant
 
-Your assistant only needs the address `https://twiggy-genie-alankrith.vercel.app/mcp`. It opens our page, you sign in or press **Try it without signing up**, say yes, and it can order for you.
+Your assistant only needs the address `https://twiggy-genie-pi0z.onrender.com/mcp`. It opens our page, you sign in or press **Try it without signing up**, say yes, and it can order for you.
 
 In Claude, open Settings, then Connectors, and add a custom connector with that address. In Claude Code:
 
 ```bash
-claude mcp add --transport http twiggy-genie https://twiggy-genie-alankrith.vercel.app/mcp
+claude mcp add --transport http twiggy-genie https://twiggy-genie-pi0z.onrender.com/mcp
 claude mcp login twiggy-genie
 ```
 
