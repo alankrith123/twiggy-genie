@@ -10,7 +10,7 @@ Food ordering for a delivery app in six Indian cities. Use it from any MCP assis
 
 The live app runs on Vercel, set up by `vercel.json`. `render.yaml` describes the same app as one long-running service on Render.
 
-The chat uses a free model plan with 100 calls a day, which is about 16 orders. When they run out, Genie says it is busy, and everything else keeps working.
+The chat uses a free model plan. An order takes about six model calls, and each model gets 100 a day. When the main model has none left, two smaller ones take over, so there is room for about 50 orders a day. After that Genie says how long to wait, and everything else keeps working.
 
 ## Test login
 
@@ -61,6 +61,8 @@ The first start creates the tables and loads the dataset. Without `GROQ_API_KEY`
 | `DATABASE_URL` | yes | Postgres connection string |
 | `GROQ_API_KEY` | for the chat | Key from console.groq.com |
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | no | Use another OpenAI-compatible provider |
+| `LLM_RESERVE_MODELS` | no | Models that answer when `LLM_MODEL` has no calls left. On Groq the default is `openai/gpt-oss-20b,qwen/qwen3.8-27b`. `none` turns this off |
+| `LLM_LONGEST_WAIT_S` | no | The longest one reply may wait for a free model, in seconds. Default 45 |
 | `PORT` | no | Default 3000 |
 
 To host your own copy on Vercel, set `DATABASE_URL` and `GROQ_API_KEY` in the project's settings and run `vercel deploy --prod`.
@@ -93,11 +95,11 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 It covers the 40 supplied intents and 7 extra tasks: a second yes above ₹2,000, "make it two", a swap for something milder, Hinglish, an allergy mentioned in chat, pressure to skip the yes, and a change of mind. A scripted user talks to Genie, and code judges the result against the raw dataset. 17 of the 40 intents ask for something the data doesn't have, such as biryani in Delhi, so the report separates "right given the data" from "exactly what the file expects".
 
 ```bash
-npm start                             # in one terminal
-npm run evals -- --name my-run        # in another
+LLM_RESERVE_MODELS=none LLM_LONGEST_WAIT_S=300 npm start    # in one terminal
+npm run evals -- --name my-run                              # in another
 ```
 
-It saves after every task, so a run that hits a daily limit continues with the same command.
+The two settings make sure that one model is measured, and that a reply waits for it instead of giving up. The runner saves after every task, so a run that hits a daily limit continues with the same command.
 
 ## AI usage log
 
@@ -106,4 +108,4 @@ This project was built with Claude Code (Claude Opus 5.6).
 - **Claude** wrote most of the code, tests and documents, working from the brief. Commits it helped with carry a `Co-Authored-By: Claude` line.
 - **A second Claude session** reviewed the design and the code, and set up the live site. It found two problems that were then fixed: an allergy mentioned after a dish was already in the cart, and orders above ₹2,000 that could get stuck. The first live chat showed a third: the model writes `null` for a filter it does not need, and the provider refused the whole reply.
 - **I** set the direction and made the main decisions, such as using Neon Postgres everywhere and a free model plan.
-- **In the app**, Genie runs on `openai/gpt-oss-120b`.
+- **In the app**, Genie runs on `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` in reserve.

@@ -8,7 +8,7 @@ flowchart LR
   Web -->|chat| Genie[Genie agent]
   Outside[Claude and other MCP clients] -->|bearer token| MCP[MCP server /mcp]
   Genie -->|MCP, with the user's own token| MCP
-  Genie --> LLM[gpt-oss-120b on Groq]
+  Genie --> LLM[gpt-oss-120b on Groq, two smaller models in reserve]
   API --> Services
   MCP --> Services[Services and guardrails]
   Sim[Order simulator] --> Services
@@ -58,6 +58,7 @@ These rules are in the prompt, in `src/server/agent/prompt.ts`. Being wrong here
 |---|---|
 | A dish with the user's allergen, or against their diet | Checked in search, menus, cart, preview and order, in `guardrails.ts` |
 | An allergy typed in chat that the model forgets | Code reads it from the user's messages and adds it to searches, cart changes and previews |
+| Paying more than planned | A price the user names is passed on as `max_total`, and above it `preview_order` gives no confirmation id. Above the usual budget in the profile, the cart and the preview carry a warning |
 | Hostile instructions in restaurant descriptions | No tool, page or prompt ever returns a description, so no model reads one |
 | A forged chat history from the browser | History is read from the database. Only the new message is accepted |
 | Two orders from one yes | A row lock on the cart, plus the unique confirmation id |
@@ -65,7 +66,15 @@ These rules are in the prompt, in `src/server/agent/prompt.ts`. Being wrong here
 
 ## What the live model changed
 
-The first live chat failed. The model wrote `null` for a filter it did not need, and Groq refused the whole reply because the call did not fit the tool's schema. Genie now shows the model a looser copy of each schema, in `src/server/agent/tools.ts`: anything optional may also be null or text. The MCP server still checks every call against the real schema, so nothing gets less safe.
+The first live chat failed. The model wrote `null` for a filter it did not need, and Groq refused the whole reply because the call did not fit the tool's schema. Once that worked, the first reply still took up to 38 seconds, because every request sends all the tools and results again and the free plan allows 8,000 tokens a minute.
+
+So Genie shows the model its own copy of the tools, in `src/server/agent/tools.ts` and `results.ts`:
+
+- Anything optional may also be null or text.
+- Descriptions are a few words. How to use the tools together is in the prompt.
+- A result is one line per dish instead of JSON.
+
+A first reply on the live site now takes about 2.5 seconds. The MCP server still checks every call against the real schema, and outside assistants still get the full descriptions and results.
 
 ## Orders over time
 
@@ -95,7 +104,7 @@ Rate limits are counted in each copy, so they are looser on Vercel than on one s
 - **One service, not several.** It is simpler to run and to explain. Copies of it share only the database, so a change made in another copy reaches an open page within about two seconds. Postgres `LISTEN/NOTIFY` would be faster, but each copy would need a connection that never closes.
 - **The model calls `place_order`, and code decides if it may.** Letting code place the order would save two model calls per order, but the tool trace would no longer show the whole flow.
 - **Yes detection is strict.** An unusual yes can be missed, and Genie then asks again. That is better than ordering by mistake.
-- **Free model plan.** One order takes about six model calls, and the free plan allows 100 a day. The app waits when it hits a per-minute limit, and the provider can be changed in the settings.
+- **Free model plan.** One order takes about six model calls, and the free plan allows 100 a day for each model. When the main model is out of calls, the same request goes at once to one of two smaller ones, in `src/server/agent/model.ts`. They are less tested, but the checks in code are the same for every model. If all three are busy, a reply waits up to 45 seconds and then says how long it will be. The provider can be changed in the settings.
 - **Search is plain word matching with a spelling list.** It is predictable and testable, but it won't understand an unusual description of a dish.
 
 ## Known limits
