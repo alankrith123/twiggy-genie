@@ -289,20 +289,43 @@ const SPELLINGS = new Map([
   ['vegetarian', 'veg'],
   ['sweet', 'dessert'],
   ['mithai', 'dessert'],
+  // Hinglish. Genie should translate it, but smaller models and other assistants pass it on as it is.
+  ['meetha', 'dessert'],
+  ['mitha', 'dessert'],
+  ['teekha', 'spicy'],
+  ['teekhi', 'spicy'],
+  ['tikha', 'spicy'],
+  ['tikhi', 'spicy'],
+  ['chatpata', 'spicy'],
+  ['murgh', 'chicken'],
+  ['murga', 'chicken'],
+  ['machli', 'fish'],
+  ['machhli', 'fish'],
+  ['jhinga', 'prawn'],
+  ['anda', 'egg'],
+  ['chawal', 'rice'],
 ]);
+
+/** "Not too spicy", "less spicy", "kam teekha", "teekha nahi". Without this, they would search for spicy food. */
+const NOT_SPICY =
+  /\b(?:not|less|no|kam|bina)(?: (?:too|very|so|zyada))? (?:spicy|spice|t(?:ee|i)kh[aie]|mirchi?)\b|\b(?:t(?:ee|i)kh[aie]|mirchi?) (?:kam|nahin?|mat)\b/g;
 
 /** Words that say nothing about which dish is meant. */
 const FILLER = new Set(
   (
     'a an the some something anything any food foods dish item meal lunch dinner breakfast brunch snack please ' +
     'order get want need give me i my us we for with without no and or of in from to at on eat nice good great ' +
-    'tasty best light fresh delicious yummy recommend recommended restaurant place near nearby kuch khana'
+    'tasty best light fresh delicious yummy recommend recommended popular top cheap quick fast show find all ' +
+    'restaurant place near nearby ' +
+    'kuch khana khane chahiye chaiye halka halki halke accha acha achha badhiya aur ya ka ki ke ko se mein hai ho ' +
+    'mujhe hume bhai do de dedo mangwa mangao kar karo wala wali andar'
   ).split(' '),
 );
 
 /** Clients are told to send only dish and restaurant words. This copes when they send more. */
 function readQuery(raw: string, known: Restaurant[]): Query {
-  const { wanted, unwanted } = splitWanted(raw);
+  const plain = raw.toLowerCase().replace(NOT_SPICY, ' mild ');
+  const { wanted, unwanted } = splitWanted(plain);
   let text = ` ${words(wanted)} `.replace(/ non ?veg(etarian)? /g, ' ');
 
   const restaurant = known.find((r) => text.includes(` ${words(r.name)} `));
@@ -311,7 +334,7 @@ function readQuery(raw: string, known: Restaurant[]): Query {
   const query: Query = {
     terms: [],
     unwanted,
-    avoid: allergensToAvoid(raw),
+    avoid: allergensToAvoid(plain),
     ...(restaurant && { restaurant }),
   };
   for (const word of text.split(' ').filter(Boolean)) {

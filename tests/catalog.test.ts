@@ -205,6 +205,20 @@ describe('sloppy input from models', () => {
     });
   });
 
+  it.each([
+    ['kuch halka aur healthy chahiye', { words: 'healthy' }],
+    ['mujhe kuch teekha khana hai', { min_spice: 3 }],
+    ['kam teekha paneer', { max_spice: 1, words: 'paneer' }],
+    ['teekha nahi, dosa', { max_spice: 1, words: 'dosa' }],
+    ['something not too spicy', { max_spice: 1 }],
+    ['kuch meetha', { words: 'dessert' }],
+    ['show me all popular desserts', { words: 'dessert' }],
+    ['murgh biryani, bina peanut', { words: 'chicken biryani', avoiding: ['peanut'] }],
+  ])('understands "%s"', async (query, expected) => {
+    const { filters } = await find({ diet: 'nonveg', allergens: [], budget: 5000 }, { query });
+    expect(filters).toEqual({ city: 'Bengaluru', diet: 'non-vegetarian', max_price: 5000, ...expected });
+  });
+
   it('reads diet, spice and negations inside the query', async () => {
     const result = await find({ budget: 5000 }, { query: 'spicy veg biriyani without tree nuts', limit: 10 });
     expect(result.filters).toMatchObject({ diet: 'vegetarian', min_spice: 3, words: 'biryani', avoiding: ['tree nut'] });
