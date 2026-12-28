@@ -20,8 +20,17 @@ const CODE_LASTS_MS = 2 * 60 * 1000;
 
 // ---------------------------------------------------------------- who is asking
 
-/** The page warns about any other website. */
-const KNOWN_SITES = new Set(['claude.ai', 'claude.com', 'chatgpt.com', 'www.cursor.com']);
+/**
+ * Where the assistants we know take their answer. The page warns about any other address, also on the same
+ * site: some page there may send people on to another one, and the answer with them.
+ */
+const KNOWN = [
+  'https://claude.ai/api/mcp/auth_callback',
+  'https://claude.com/api/mcp/auth_callback',
+  'https://chatgpt.com/connector/oauth/',
+  'https://chatgpt.com/connector_platform_oauth_redirect',
+  'https://www.cursor.com/agents/mcp/oauth/callback',
+];
 /** Cursor opens itself with this one. */
 const CURSOR = 'cursor://anysphere.cursor-mcp/oauth/callback';
 
@@ -76,9 +85,10 @@ export function whoAsks({ client_id, redirect_uri }: ConnectInput): ConnectAsk {
   if (!redirect_uris.some((registered) => isSameAddress(registered, redirect_uri))) {
     throw new OAuthError(OAuthErrorCode.InvalidRequest, 'This assistant gave another address when it registered.');
   }
-  const { protocol, host, hostname } = new URL(redirect_uri);
+  const { protocol, host, hostname, href } = new URL(redirect_uri);
   const isSite = protocol === 'https:' && !isThisComputer({ hostname });
-  return { name: client_name, site: isSite ? host : null, known: !isSite || KNOWN_SITES.has(host) };
+  const known = !isSite || KNOWN.some((start) => href.startsWith(start));
+  return { name: client_name, site: isSite ? host : null, known };
 }
 
 /** Exactly as registered, except that an app on this computer may use another port each time. */

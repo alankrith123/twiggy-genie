@@ -199,6 +199,14 @@ describe('an assistant that registers', () => {
     expect((await register([], 'No address')).status).toBe(400);
   });
 
+  it('is known by its whole address, not only by its site', async () => {
+    const isKnown = async (address: string) => (await whoAsks((await newAssistant(address)).ask)).body.known;
+    expect(await isKnown('https://chatgpt.com/connector/oauth/abc')).toBe(true);
+    for (const page of ['https://claude.ai/open?to=https://evil.example', 'https://claude.ai/api/mcp/auth_callback/../../x']) {
+      expect(await isKnown(page), page).toBe(false);
+    }
+  });
+
   it('gets its answer only at the address it registered', async () => {
     const { ask } = await newAssistant();
     for (const redirect_uri of ['https://evil.example/', `${CLAUDE}/more`, `${CLAUDE}?next=evil`, 'https://claude.ai:444/api/mcp/auth_callback']) {
