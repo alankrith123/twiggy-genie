@@ -111,6 +111,6 @@ function isBusy({ status }: Response): boolean {
 function withModel(init: RequestInit | undefined, model: string): RequestInit | undefined {
   if (typeof init?.body !== 'string') return init;
   const { reasoning_effort, ...body } = JSON.parse(init.body) as Record<string, unknown>;
-  const thinking = model.startsWith('openai/gpt-oss') && { reasoning_effort };
+  const thinking = model.includes('gpt-oss') && { reasoning_effort };
   return { ...init, body: JSON.stringify({ ...body, ...thinking, model }) };
 }

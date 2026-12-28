@@ -129,6 +129,11 @@ it('asks only gpt-oss to think little, because the same setting makes Qwen forge
     ['openai/gpt-oss-20b', 'low'],
     ['qwen/qwen3.8-27b', undefined],
   ]);
+
+  // Not every provider puts "openai/" in front of the name.
+  const elsewhere = await fakeGroq([says('Hi.')], { LLM_MODEL: 'gpt-oss-120b', LLM_RESERVE_MODELS: [] });
+  await elsewhere.say('hi');
+  expect(elsewhere.requests[0].reasoning_effort).toBe('low');
 });
 
 it('counts an overloaded model as busy, and passes over a reserve model that is gone', async () => {
