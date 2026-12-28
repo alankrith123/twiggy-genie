@@ -6,21 +6,23 @@ try {
   // No .env file: normal in production, where the host sets the variables.
 }
 
-const optional = z
-  .string()
-  .trim()
-  .optional()
-  .transform((value) => value || undefined);
+/** Hosts keep what was pasted as it is, also the name and the quotes from a line of a .env file. */
+function pasted(name: string): string | undefined {
+  const line = process.env[name]?.trim() ?? '';
+  const value = line.startsWith(`${name}=`) ? line.slice(name.length + 1) : line;
+  return value.replace(/^["']+|["']+$/g, '').trim() || undefined;
+}
 
+const optional = z.string().optional();
 const NO_DATABASE = 'Set it to your Neon connection string. It starts with postgresql://. See .env.example.';
 
 const Env = z.object({
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number().int().default(3000),
-  /** Hosts keep what was pasted as it is, also the quotes from a .env file, or the "psql" that Neon puts in front. */
+  /** Neon's page can put "psql" in front. */
   DATABASE_URL: z
     .string({ error: NO_DATABASE })
-    .transform((pasted) => /(["']?)(postgres(?:ql)?:\/\/\S+?)\1\s*$/.exec(pasted)?.[2])
+    .transform((value) => /postgres(?:ql)?:\/\/\S+$/.exec(value)?.[0])
     .pipe(z.string({ error: NO_DATABASE })),
   GROQ_API_KEY: optional,
   LLM_PROVIDER: z.enum(['groq', 'openai-compatible']).default('groq'),
@@ -39,10 +41,13 @@ const Env = z.object({
   RENDER_EXTERNAL_URL: optional,
 });
 
-const parsed = Env.safeParse(process.env);
+const parsed = Env.safeParse(Object.fromEntries(Object.keys(Env.shape).map((name) => [name, pasted(name)])));
 if (!parsed.success) {
   console.error(`The settings are not right.\n${z.prettifyError(parsed.error)}`);
   process.exit(1);
 }
 export const env = parsed.data;
+if (env.GROQ_API_KEY && !env.GROQ_API_KEY.startsWith('gsk_')) {
+  console.warn('GROQ_API_KEY does not begin with gsk_, so Groq will most likely refuse it. Copy the whole key again.');
+}
 export const isProduction = env.NODE_ENV === 'production';
