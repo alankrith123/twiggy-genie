@@ -184,9 +184,9 @@ npm run evals -- --claude haiku --name my-claude-run --parallel 5
 
 ## AI usage log
 
-This project was built with Claude Code (Claude Opus 5.6).
+This project was built with Claude Code (Claude Opus 5.6). Commits made with it carry a `Co-Authored-By: Claude` line.
 
-- **Claude** wrote most of the code, tests and documents, working from the brief. Commits it helped with carry a `Co-Authored-By: Claude` line.
+- **I** asked for a plan before any code and approved it. I made the main decisions, such as using a real Postgres everywhere instead of a small test database, and a free model plan. I used the live site myself and found what the tests had missed, such as replies that came in one block.
+- **Claude** worked on the code, the tests and the documents.
 - **A second Claude session** reviewed the design and the code, and set up the live site. It found two problems that were then fixed: an allergy mentioned after a dish was already in the cart, and orders above ₹2,000 that could get stuck. The first live chat showed a third: the model writes `null` for a filter it does not need, and the provider refused the whole reply.
-- **I** set the direction and made the main decisions, such as using Neon Postgres everywhere and a free model plan.
 - **In the app**, Genie runs on `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` in reserve and `gemma-4-26b` at Cloudflare as the backup.
