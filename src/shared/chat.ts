@@ -4,6 +4,7 @@ import type { UIMessage } from 'ai';
 
 /** Sent with each reply. The evals read cost and speed from it. */
 export interface TurnMetadata {
+  /** Who answered. More than one, joined by " + ", if a reserve model had to help. */
   model?: string;
   ms?: number;
   /** Part of `ms` that was spent waiting for the provider's rate limit. */
@@ -16,8 +17,8 @@ export interface TurnMetadata {
 
 export type GenieMessage = UIMessage<TurnMetadata>;
 
-/** Shown when the model's provider refuses more requests. The evals stop when they see it. */
-export const BUSY = 'Genie is very busy right now. Please try again in a minute.';
+/** Starts the message for when no model is free. How long to wait comes after it. The evals look for it. */
+export const BUSY = 'Genie is very busy right now.';
 
 export function textOf(message: UIMessage): string {
   return message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');

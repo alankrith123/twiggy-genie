@@ -4,6 +4,7 @@ import {
   createIdGenerator,
   isStepCount,
   pruneMessages,
+  RetryError,
   streamText,
   toUIMessageStream,
   type LanguageModelUsage,
@@ -14,7 +15,7 @@ import { allergensToAvoid, statedDiet } from '../../shared/avoid';
 import { BUSY, readToolOutput, textOf, type GenieMessage } from '../../shared/chat';
 import { asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
 import { CartView } from '../../shared/schemas';
-import type { ModelFactory } from './model';
+import { BusyError, type ModelFactory } from './model';
 import { GENIE_PROMPT, aboutUser, describeContext } from './prompt';
 import { forModel } from './tools';
 
@@ -63,9 +64,9 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
 
     let waited = 0;
     let steps = 0;
-    const model = turn.models((ms) => (waited += ms));
+    const answeredBy = new Set<string>();
     const result = streamText({
-      model,
+      model: turn.models((ms) => (waited += ms)),
       instructions: GENIE_PROMPT,
       messages: [
         ...pruneMessages({
@@ -119,16 +120,17 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
       originalMessages: [...turn.history, turn.message] as GenieMessage[],
       generateMessageId: createIdGenerator({ prefix: 'msg', size: 16 }),
       sendReasoning: false,
-      messageMetadata: ({ part }) =>
-        part.type === 'finish'
-          ? {
-              model: typeof model === 'string' ? model : model.modelId,
-              ms: Date.now() - started,
-              waited_ms: Math.round(waited),
-              steps,
-              ...tokensOf(part.totalUsage),
-            }
-          : undefined,
+      messageMetadata({ part }) {
+        if (part.type === 'finish-step') answeredBy.add(part.response.modelId);
+        if (part.type !== 'finish') return undefined;
+        return {
+          model: [...answeredBy].join(' + '),
+          ms: Date.now() - started,
+          waited_ms: Math.round(waited),
+          steps,
+          ...tokensOf(part.totalUsage),
+        };
+      },
       onError: explainError,
       onEnd: async ({ messages }) => {
         await mcp.close();
@@ -180,9 +182,12 @@ function isMalformedToolCall(error: unknown): boolean {
 
 /** What the user reads when a turn fails. The details stay in the server log. */
 function explainError(error: unknown): string {
-  const status = (error as { statusCode?: number } | null)?.statusCode;
-  if (status === 429 || /rate limit/i.test(describe(error))) {
-    return BUSY;
-  }
+  const cause = RetryError.isInstance(error) ? error.lastError : error;
+  if (cause instanceof BusyError) return `${BUSY} Please try again in about ${roughly(cause.seconds)}.`;
+  if (/rate limit/i.test(describe(cause))) return `${BUSY} Please try again in a minute.`;
   return 'Genie lost its train of thought. Please send that again.';
+}
+
+function roughly(seconds: number): string {
+  return seconds > 90 ? `${Math.ceil(seconds / 60)} minutes` : `${Math.ceil(seconds / 5) * 5} seconds`;
 }

@@ -21,6 +21,11 @@ const Env = z.object({
   LLM_BASE_URL: optional,
   LLM_API_KEY: optional,
   LLM_MODEL: z.string().default('openai/gpt-oss-120b'),
+  /** Names with commas between them. "none" turns the reserve off. */
+  LLM_RESERVE_MODELS: optional.transform((names) =>
+    names === 'none' ? [] : names?.split(',').map((name) => name.trim()),
+  ),
+  LLM_LONGEST_WAIT_S: optional.pipe(z.coerce.number<string>().min(0).optional()),
 });
 
 const parsed = Env.safeParse(process.env);

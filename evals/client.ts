@@ -39,7 +39,7 @@ export async function newUser(baseUrl: string, profile: Profile) {
   return async function say(said: string, yes: Turn['yes'] = 0): Promise<Turn> {
     const stream = await send('POST', '/api/chat', { chat_id: chatId, text: said });
     const failure = /"type":"error","errorText":"([^"]+)"/.exec(stream)?.[1];
-    if (failure === BUSY) throw new LimitReached(failure);
+    if (failure?.startsWith(BUSY)) throw new LimitReached(failure);
 
     const [{ messages }, cart, orders] = await Promise.all([
       get<{ messages: GenieMessage[] }>('/api/chat'),
