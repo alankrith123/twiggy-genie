@@ -80,7 +80,8 @@ export async function record({ finish, onStart, onLevel }: RecordOptions): Promi
     }
     recorder.stop();
     await saved;
-    return saidSomething(levels) ? new Blob(pieces, { type: recorder.mimeType }) : null;
+    // The recording knows its format. Firefox's recorder has forgotten it by now.
+    return saidSomething(levels) ? new Blob(pieces, { type: pieces[0]?.type || recorder.mimeType }) : null;
   } finally {
     // The browser shows its recording sign until this is done, and phones play sound quietly.
     microphone?.getTracks().forEach((track) => track.stop());

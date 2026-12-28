@@ -1,10 +1,10 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { HINT, clearWords, groqSpeech } from '../src/server/speech';
 import { isClearYes } from '../src/shared/consent';
 import { words } from '../src/shared/domain';
-import { isOver, saidSomething, speakable } from '../src/web/voice';
+import { isOver, record, saidSomething, speakable } from '../src/web/voice';
 import { startServer, type TestServer } from './helpers/server';
 
 /** One part of an answer from Whisper, with the values it gave for a clearly spoken sentence. */
@@ -211,6 +211,37 @@ describe('listening on the page', () => {
   it('stops after 30 seconds', () => {
     expect(isOver(speech(29_600))).toBe(false);
     expect(isOver(speech(30_000))).toBe(true);
+  });
+
+  it('sends the format too, although the recorder in Firefox has forgotten it at the end', async () => {
+    let looks = 0;
+    const meter = { fftSize: 1, getFloatTimeDomainData: (to: Float32Array) => to.fill(++looks > 3 ? 0.5 : 0) };
+    class Sound {
+      createAnalyser = () => meter;
+      createMediaStreamSource = () => ({ connect() {} });
+      resume() {}
+      close() {}
+    }
+    class Firefox {
+      mimeType = 'audio/ogg; codecs=opus';
+      ondataavailable!: (event: { data: Blob }) => void;
+      onstop!: () => void;
+      start() {}
+      stop() {
+        this.ondataavailable({ data: new Blob(['sound'], { type: this.mimeType }) });
+        this.mimeType = '';
+        this.onstop();
+      }
+    }
+    vi.stubGlobal('AudioContext', Sound);
+    vi.stubGlobal('MediaRecorder', Firefox);
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } });
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    const tap = new AbortController();
+    const onLevel = () => looks === 10 && tap.abort();
+    const recording = await record({ finish: tap.signal, onStart() {}, onLevel });
+    expect(recording?.type).toBe('audio/ogg; codecs=opus');
   });
 });
 
