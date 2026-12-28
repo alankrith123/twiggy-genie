@@ -4,7 +4,10 @@ import type { UIMessage } from 'ai';
 
 /** Sent with each reply. The evals read cost and speed from it. */
 export interface TurnMetadata {
-  /** Who answered. More than one, joined by " + ", if a reserve model had to help. */
+  /**
+   * Who answered. More than one, joined by " + ", if a reserve model had to help. "code" stands for last
+   * words that no model could write.
+   */
   model?: string;
   ms?: number;
   /** Part of `ms` that was spent waiting for the provider's rate limit. */

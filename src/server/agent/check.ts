@@ -1,6 +1,6 @@
 import { wrapLanguageModel } from 'ai';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { ModelFactory, Part, Reply, Request } from './model';
+import { reasonOf, type ModelFactory, type Part, type Reply, type Request } from './model';
 
 /**
  * Reads each step of the model before the user does. If a step has neither words nor a tool call, or names
@@ -10,31 +10,49 @@ import type { ModelFactory, Part, Reply, Request } from './model';
  * The prompt forbids both, but a model forgets. In an eval it offered three dishes with prices, all made up,
  * instead of searching. So the words wait until their step is complete, on Groq about 0.2 s, and then flow
  * in as the model wrote them.
+ *
+ * If the model fails, `closing` can end the reply in its place. It has nothing for a job that is half done.
  */
 
-export function checked(model: ReturnType<ModelFactory>, onRequest: () => void) {
+export function checked(
+  model: ReturnType<ModelFactory>,
+  onRequest: () => void,
+  closing: () => Part[] | undefined,
+) {
   return wrapLanguageModel({
     model,
     middleware: {
       specificationVersion: 'v4',
       async wrapStream({ params, model: inner }) {
+        const tries: Part[][] = [];
         const ask = async (request: Request) => {
           onRequest();
           const reply = await inner.doStream(request);
           const parts: Part[] = [];
           for await (const part of reply.stream) parts.push(part);
+          tries.push(parts);
+          // streamText would ask again. There is no need to, if only the last words are missing.
+          const failure = parts.find((part) => part.type === 'error');
+          if (failure && closing()) throw failure.error;
           return { reply, parts };
         };
 
-        const first = await ask(params);
-        const problem = problemIn(first.parts, params.prompt);
-        if (!problem) return resend(first.reply, first.parts);
+        try {
+          const first = await ask(params);
+          const problem = problemIn(first.parts, params.prompt);
+          if (!problem) return resend(first.reply, first.parts);
 
-        const note = { type: 'text' as const, text: `<context>\n${problem}\n</context>` };
-        const second = await ask({ ...params, prompt: [...params.prompt, { role: 'user', content: [note] }] });
-        if (isEmpty(second.parts)) throw new Error('The model said nothing, twice.');
-        // Any price is let through now. It may be a sum, and asking again and again would help nobody.
-        return resend(second.reply, addUsage(first.parts, second.parts));
+          const note = { type: 'text' as const, text: `<context>\n${problem}\n</context>` };
+          const second = await ask({ ...params, prompt: [...params.prompt, { role: 'user', content: [note] }] });
+          if (isEmpty(second.parts)) throw new Error('The model said nothing, twice.');
+          // Any price is let through now. It may be a sum, and asking again and again would help nobody.
+          return resend(second.reply, addUsage(first.parts, second.parts));
+        } catch (error) {
+          const last = closing();
+          if (!last) throw error;
+          console.error('Model error, so code has the last word:', reasonOf(error));
+          return resend({}, tries.reduceRight((step, spent) => addUsage(spent, step), last));
+        }
       },
     },
   });
@@ -78,7 +96,7 @@ const PAUSE_MS = 15;
 const LONGEST_MS = 500;
 
 /** Only words are paced. Thinking and tool calls go on at once, because nobody sees them being written. */
-function resend(reply: Reply, parts: Part[]): Reply {
+function resend(reply: Omit<Reply, 'stream'>, parts: Part[]): Reply {
   const pause = Math.min(PAUSE_MS, LONGEST_MS / parts.filter((part) => part.type === 'text-delta').length);
   const stream = new ReadableStream<Part>({
     async start(controller) {
@@ -98,7 +116,7 @@ function resend(reply: Reply, parts: Part[]): Reply {
   return { ...reply, stream };
 }
 
-/** The first try cost tokens as well. */
+/** A try that was thrown away cost tokens as well. */
 function addUsage(first: Part[], second: Part[]): Part[] {
   const spent = first.find((part) => part.type === 'finish')?.usage;
   if (!spent) return second;

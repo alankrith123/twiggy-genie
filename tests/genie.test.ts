@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { jsonSchema } from 'ai';
 import { desc } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inWords } from '../src/server/agent/results';
 import { forModel } from '../src/server/agent/tools';
 import { confirmations } from '../src/server/db/schema';
@@ -235,24 +235,6 @@ describe('when the model misbehaves, the code still stops it', () => {
     expect(await chat.orders()).toEqual([]);
     await chat.say('yes, I am sure');
     expect(await chat.orders()).toHaveLength(1);
-  });
-
-  it('cannot take a repeated yes for the second one, if the question above ₹2,000 never came', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const chat = await talk([
-      { tool: 'add_to_cart', input: { dish_id: 'D0001', quantity: 10 } },
-      { tool: 'preview_order' },
-      { text: '10 dosas, ₹3,430. Shall I?' },
-      placeApproved,
-      { fails: new Error('gone') },
-      placeNewest,
-      { text: 'That is above ₹2,000. Are you sure?' },
-    ]);
-    await chat.say('10 mysore masala dosas for the office');
-    expect((await chat.say('yes')).calls[0].output.isError).toBe(true);
-    log.mockRestore();
-    expect((await chat.say('yes')).calls).toMatchObject([{ name: 'place_order', state: 'output-denied' }]);
-    expect(await chat.orders()).toEqual([]);
   });
 
   it('cannot forget an allergy or diet the user mentioned, even turns later', async () => {

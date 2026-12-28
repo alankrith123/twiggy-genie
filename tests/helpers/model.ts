@@ -6,7 +6,10 @@ export type Step =
   /** In pieces, as a real model sends its words, or all at once. */
   | { text: string | string[] }
   | { tool: string; input?: Record<string, unknown> }
-  | { fails: Error };
+  /** Before it starts. */
+  | { fails: Error }
+  /** In the middle, as Groq does when a tool call does not parse. */
+  | { breaksOff: unknown };
 
 /** Everything the model was sent for one step, as text. */
 export interface Seen {
@@ -67,6 +70,9 @@ function chunksFor(step: Exclude<Step, { fails: Error }>): object[] {
     outputTokens: { total: 50, text: 50, reasoning: 0 },
   };
   const finish = (unified: string) => ({ type: 'finish', finishReason: { unified, raw: undefined }, usage });
+  if ('breaksOff' in step) {
+    return [{ type: 'stream-start', warnings: [] }, { type: 'error', error: step.breaksOff }, finish('error')];
+  }
   if ('text' in step) {
     return [
       { type: 'stream-start', warnings: [] },

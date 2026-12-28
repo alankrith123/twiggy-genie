@@ -195,7 +195,7 @@ function leaveAlone(choice: Choice, error: unknown) {
 }
 
 /** For the log. The body often says more than the message, but it can be long. */
-function reasonOf(error: unknown): string {
+export function reasonOf(error: unknown): string {
   if (!APICallError.isInstance(error)) return error instanceof Error ? error.message : JSON.stringify(error);
   return [error.statusCode, error.message, error.responseBody?.slice(0, 200)].filter(Boolean).join(' ');
 }

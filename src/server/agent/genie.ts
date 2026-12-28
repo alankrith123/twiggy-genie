@@ -16,6 +16,7 @@ import { BUSY, readToolOutput, textOf, type GenieMessage } from '../../shared/ch
 import { askedToGoHigher, asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
 import { CartView } from '../../shared/schemas';
 import { checked } from './check';
+import { closingStep, type ToolResult } from './closing';
 import { BusyError, type ModelFactory } from './model';
 import { GENIE_PROMPT, aboutUser, describeContext } from './prompt';
 import { forModel } from './tools';
@@ -69,11 +70,13 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
 
     let waited = 0;
     let requests = 0;
+    let results: ToolResult[] = [];
     const answeredBy = new Set<string>();
     const result = streamText({
       model: checked(
         turn.models((ms) => (waited += ms)),
         () => (requests += 1),
+        () => closingStep(results),
       ),
       instructions: GENIE_PROMPT,
       messages: [
@@ -105,8 +108,11 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
         return undefined;
       },
       stopWhen: isStepCount(MAX_STEPS),
-      // The last step has to be words, so that a turn never ends in silence.
-      prepareStep: ({ stepNumber }) => (stepNumber === MAX_STEPS - 1 ? { toolChoice: 'none' } : undefined),
+      prepareStep: ({ stepNumber, steps }) => {
+        results = steps.flatMap((step) => step.toolResults);
+        // The last step has to be words, so that a turn never ends in silence.
+        return stepNumber === MAX_STEPS - 1 ? { toolChoice: 'none' } : undefined;
+      },
       temperature: 0.2,
       maxOutputTokens: 1500,
       maxRetries: 2,
