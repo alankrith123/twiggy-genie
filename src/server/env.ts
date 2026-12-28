@@ -12,10 +12,16 @@ const optional = z
   .optional()
   .transform((value) => value || undefined);
 
+const NO_DATABASE = 'Set it to your Neon connection string. It starts with postgresql://. See .env.example.';
+
 const Env = z.object({
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number().int().default(3000),
-  DATABASE_URL: z.string({ error: 'Set it to your Neon connection string. See .env.example.' }).trim().min(1),
+  /** Hosts keep what was pasted as it is, also the quotes from a .env file, or the "psql" that Neon puts in front. */
+  DATABASE_URL: z
+    .string({ error: NO_DATABASE })
+    .transform((pasted) => /(["']?)(postgres(?:ql)?:\/\/\S+?)\1\s*$/.exec(pasted)?.[2])
+    .pipe(z.string({ error: NO_DATABASE })),
   GROQ_API_KEY: optional,
   LLM_PROVIDER: z.enum(['groq', 'openai-compatible']).default('groq'),
   LLM_BASE_URL: optional,
