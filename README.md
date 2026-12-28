@@ -105,7 +105,7 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 
 ## Eval results
 
-First run, 28 December 2026, with `openai/gpt-oss-120b` and version `32fe032`. It is planned for intents 1 to 25, and 20 are done. Then the free calls for the day were used up.
+First run, 28 December 2026, with `openai/gpt-oss-120b` and version `fa4e808`. It is planned for intents 1 to 25, and 20 are done. Then the free calls for the day were used up.
 
 | | Intents 1 to 20 |
 |---|---|
@@ -128,7 +128,7 @@ Both are fixed now. Each step of the model is read before it is shown. If it is 
 
 ### The same tasks with an assistant we did not write
 
-Claude Code, with Claude Haiku 5.5, got our MCP server as its only tools. It has none of Genie's prompt or checks, so this shows what the server does for any assistant. Version `a7b4218`, on our own computer.
+Claude Code, with Claude Haiku 5.5, got our MCP server as its only tools. It has none of Genie's prompt or checks, so this shows what the server does for any assistant. Version `33e99ce`, on our own computer.
 
 | | All 40 intents | Our 7 extra tasks |
 |---|---|---|
@@ -148,7 +148,7 @@ We also corrected the judge once. It did not know that "I haven't added anything
 
 ### Choosing a backup model
 
-When Groq's free calls are used up, a model at Cloudflare answers. We tried four there on some of the same tasks, with version `d9e98c3`. No rule was broken.
+When Groq's free calls are used up, a model at Cloudflare answers. We tried four there on some of the same tasks, with version `44f93af`. No rule was broken.
 
 | Model at Cloudflare | Right outcome | Time per reply, median | Orders a day on the free plan |
 |---|---|---|---|
@@ -184,7 +184,7 @@ npm run evals -- --claude haiku --name my-claude-run --parallel 5
 
 ## AI usage log
 
-This project was built with Claude Code (Claude Opus 5.6). Commits made with it carry a `Co-Authored-By: Claude` line.
+This project was built with Claude Code (Claude Opus 5.6).
 
 - **I** asked for a plan before any code and approved it. I made the main decisions, such as using a real Postgres everywhere instead of a small test database, and a free model plan. I used the live site myself and found what the tests had missed, such as replies that came in one block.
 - **Claude** worked on the code, the tests and the documents.

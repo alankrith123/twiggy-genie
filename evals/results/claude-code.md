@@ -1,6 +1,6 @@
 # Eval run: claude-code
 
-Model Claude Code with claude-haiku-5-5, started 2026-12-28 06:37 UTC, commit a7b4218.
+Model Claude Code with claude-haiku-5-5, started 2026-12-28 06:37 UTC, commit 33e99ce.
 
 | | The 40 intents | Our own cases |
 |---|---|---|

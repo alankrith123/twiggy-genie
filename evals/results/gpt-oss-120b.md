@@ -1,6 +1,6 @@
 # Eval run: gpt-oss-120b
 
-Model openai/gpt-oss-120b, started 2026-12-28 04:55 UTC, commit 32fe032.
+Model openai/gpt-oss-120b, started 2026-12-28 04:55 UTC, commit fa4e808.
 
 | | The 40 intents |
 |---|---|

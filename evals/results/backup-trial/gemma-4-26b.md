@@ -1,6 +1,6 @@
 # Eval run: backup trial, gemma-4-26b at Cloudflare
 
-Model @cf/google/gemma-4-26b-a4b-it, started 2026-12-28 09:57 UTC, commit d9e98c3.
+Model @cf/google/gemma-4-26b-a4b-it, started 2026-12-28 09:57 UTC, commit 44f93af.
 
 | | The 40 intents | Our own cases |
 |---|---|---|

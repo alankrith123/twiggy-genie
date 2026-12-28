@@ -1,6 +1,6 @@
 # Eval run: backup trial, gpt-oss-120b at Cloudflare
 
-Model @cf/openai/gpt-oss-120b, started 2026-12-28 09:59 UTC, commit d9e98c3.
+Model @cf/openai/gpt-oss-120b, started 2026-12-28 09:59 UTC, commit 44f93af.
 
 | | Our own cases |
 |---|---|
