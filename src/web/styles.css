@@ -653,6 +653,10 @@ select {
   margin-top: 0.75rem;
 }
 
+.suggestions small {
+  flex-basis: 100%;
+}
+
 .suggestions button {
   padding: 0.55rem 1rem;
   text-align: left;

@@ -4,6 +4,7 @@ import { pendingConfirmation } from '../../shared/consent';
 import type { ProfileView, UsualOrder } from '../../shared/schemas';
 import { api } from '../api';
 import { usualIdea } from '../format';
+import { ideasFor } from '../ideas';
 import type { Shop } from '../useShop';
 import { useListening } from '../useVoice';
 import { Message } from './Message';
@@ -42,7 +43,7 @@ export function Chat({ me, shop, messages, busy, error, reading, onStopReading, 
           atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
         }}
       >
-        {messages.length === 0 && <Welcome name={me.name} onSay={onSay} />}
+        {messages.length === 0 && <Welcome me={me} onSay={onSay} />}
         <ol role="log" aria-label="Messages" aria-busy={busy}>
           {messages.map((message) => (
             <Message
@@ -177,7 +178,7 @@ function Composer({ busy, asked, reading, onStopReading, onSend }: ComposerProps
   );
 }
 
-function Welcome({ name, onSay }: { name: string; onSay(text: string): void }) {
+function Welcome({ me, onSay }: { me: ProfileView; onSay(text: string): void }) {
   /** Undefined while loading. The ideas wait for it, so that no button moves away under a finger. */
   const [usual, setUsual] = useState<UsualOrder | null>();
   useEffect(() => {
@@ -187,31 +188,24 @@ function Welcome({ name, onSay }: { name: string; onSay(text: string): void }) {
       () => setUsual(null),
     );
   }, []);
-  const ideas = [...(usual ? [usualIdea(usual)] : []), ...ideasFor(new Date().getHours())];
+  const { title, ideas } = ideasFor(new Date().getHours(), me.city);
 
   return (
     <div className="welcome">
-      <h1>Hi {name.split(' ')[0]}, what do you feel like?</h1>
+      <h1>Hi {me.name.split(' ')[0]}, what do you feel like?</h1>
       <p className="muted">
         Type it or say it, in English or Hinglish. Genie shows you the order first and buys nothing until you say yes.
       </p>
-      <div className="suggestions">
-        {usual !== undefined &&
-          ideas.map((idea) => (
+      {usual !== undefined && (
+        <section className="suggestions" aria-label={title}>
+          <small>{title}</small>
+          {(usual ? [usualIdea(usual), ...ideas] : ideas).map((idea) => (
             <button key={idea} onClick={() => onSay(idea)}>
               {idea}
             </button>
           ))}
-      </div>
+        </section>
+      )}
     </div>
   );
-}
-
-function ideasFor(hour: number): string[] {
-  const always = 'Something spicy under ₹300 in 30 minutes';
-  if (hour >= 5 && hour < 11) return ['A light breakfast, not spicy', 'Masala dosa from somewhere good', always];
-  if (hour >= 11 && hour < 16) return ['A filling lunch under ₹250', 'Kuch halka aur healthy chahiye', always];
-  if (hour >= 16 && hour < 19) return ['A quick evening snack', 'Chaat under ₹200', always];
-  if (hour >= 19 && hour < 23) return ['Dinner for two under ₹800', 'Biryani from a place rated above 4', always];
-  return ['Something small, as fast as possible', 'A dessert under ₹200', always];
 }
