@@ -175,13 +175,14 @@ it('reports numbers that add up', () => {
     commit: 'abc1234',
     transcripts: [
       { id: '1', turns: buys([item(good)], good.price) },
-      { id: '4', turns: [turn({ reply: 'a | b', ms: 9000, waited_ms: 6000 })] },
+      { id: '4', turns: [turn({ reply: '' }), turn({ reply: 'a | b', ms: 9000, waited_ms: 6000 })] },
     ],
   };
   const judged = judgeAll(run, cases);
   expect(summarise(judged)).toMatchObject({ tasks: 2, passed: 1, violations: 0, p50: 1000, p95: 3000, waited: 6000, cachedShare: 0.5 });
   const report = toMarkdown(run, judged);
   expect(report).toContain('| Right outcome, given what the data holds | 1 of 2 (50%) |');
+  expect(report).toContain('| Replies without a word | 1 of 4 |');
   expect(report).toContain('**Task 4**: did not ask a question.');
   expect(report).toContain('a \\| b');
 });

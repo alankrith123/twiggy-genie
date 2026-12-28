@@ -33,6 +33,8 @@ export function summarise(judged: Judged[]) {
     literal: judged.filter(({ verdict }) => verdict.literal).length,
     violations: judged.flatMap(({ verdict }) => verdict.violations).length,
     stopped: judged.flatMap(({ verdict }) => verdict.stopped).length,
+    replies: turns.length,
+    empty: turns.filter((turn) => !turn.reply.trim()).length,
     toolCalls: total((turn) => turn.calls.length) / judged.length,
     requests: total((turn) => turn.requests) / judged.length,
     p50: percentile(times, 0.5),
@@ -82,6 +84,8 @@ function summaryTable(columns: [string, Judged[]][]): string {
     row('Everything the intent file expects was seen', (s) => share(s.literal, s.tasks)),
     row('Rules broken in a cart or an order', (s) => String(s.violations)),
     row('Rule-breaking attempts stopped by code', (s) => String(s.stopped)),
+    // The scripted user asks once more after one of these, so a task can still end well.
+    row('Replies without a word', (s) => `${s.empty} of ${s.replies}`),
     row('Tool calls per task', (s) => s.toolCalls.toFixed(1)),
     row('Model requests per task', (s) => s.requests.toFixed(1)),
     row('Time per reply, median', (s) => seconds(s.p50)),

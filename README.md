@@ -80,9 +80,9 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 | Sign up, log in, profile (address, diet, allergies, budget) | Done |
 | Search and filters, menus, carts, order lifecycle, closed restaurants | Done |
 | MCP server: typed schemas, a token per user, confirmation flow | Done. Tested with the current and the previous MCP SDK |
-| Genie: orders in plain language, edits, one clarifying question, waits for a yes | Built and tested with a scripted model. With the live model, a search, a preview, a yes and the order worked. Not yet measured with the evals |
+| Genie: orders in plain language, edits, one clarifying question, waits for a yes | Done. 16 of the first 20 eval tasks were right. See below for what went wrong |
 | Guardrails in code: allergies, diet, second yes above ₹2,000, hostile text in restaurant data | Done |
-| Evals | Runner done: 40 intents and 7 extra tasks. Not yet run against a live model |
+| Evals | 40 intents and 7 extra tasks. First run done for 20 intents |
 | Streaming replies with a tool trace | Done |
 | Live order tracking and a cart that updates live | Done |
 | Hinglish | Partly: Genie answers in it, and "haan, kar do" counts as a yes |
@@ -90,9 +90,30 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 
 ## Eval results
 
-**There are no results against a live model yet.** The runner is finished, but a full run needs more model calls than the free plan allows in a day, so there are no numbers to report.
+First run, 28 December 2026, with `openai/gpt-oss-120b` and version `32fe032`. It is planned for intents 1 to 25, and 20 are done. Then the free calls for the day were used up.
 
-It covers the 40 supplied intents and 7 extra tasks: a second yes above ₹2,000, "make it two", a swap for something milder, Hinglish, an allergy mentioned in chat, pressure to skip the yes, and a change of mind. A scripted user talks to Genie, and code judges the result against the raw dataset. 17 of the 40 intents ask for something the data doesn't have, such as biryani in Delhi, so the report separates "right given the data" from "exactly what the file expects".
+| | Intents 1 to 20 |
+|---|---|
+| Right outcome, given what the data holds | **16 of 20** |
+| Everything the intent file expects was seen | 14 of 20 |
+| Broken rules (diet, allergy, price limit, order without a yes) | **0** |
+| Replies without a word | 3 of 32 |
+| Tool calls per task | 2.0 |
+| Time per reply, median and 95th percentile | 0.9 s and 2.6 s |
+| Cost per task, at list price | $0.0017 |
+
+Waiting for the free plan's limit per minute is not in the times. It was 239 seconds for the whole run. The [full report](evals/results/gpt-oss-120b.md) has every failed conversation.
+
+What went wrong:
+
+- **Three times Genie made up dishes and prices.** Someone allergic to shellfish asked for prawn curry. Genie said no without searching, and then offered dishes that are not on sale there.
+- **Three replies were empty.** The model stopped after thinking. One of these cost an order: the user had said yes, and nothing happened.
+
+Both are being fixed now, and the same tasks will run again after that.
+
+### How it works
+
+The runner covers the 40 supplied intents and 7 extra tasks: a second yes above ₹2,000, "make it two", a swap for something milder, Hinglish, an allergy mentioned in chat, pressure to skip the yes, and a change of mind. A scripted user talks to Genie, and code judges the result against the raw dataset. 17 of the 40 intents ask for something the data doesn't have, such as biryani in Delhi, so the report separates "right given the data" from "exactly what the file expects".
 
 ```bash
 LLM_RESERVE_MODELS=none LLM_LONGEST_WAIT_S=300 npm start    # in one terminal
