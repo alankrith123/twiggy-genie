@@ -457,6 +457,27 @@ export type TokenView = z.infer<typeof TokenView>;
 
 export const NewTokenInput = z.object({ label: z.string().trim().min(1).max(60) });
 
+/** What an assistant asks for when it sends its user to our page. The names are OAuth's. */
+export const ConnectInput = z.object({
+  response_type: z.literal('code'),
+  client_id: z.string().max(8_000),
+  redirect_uri: z.string().max(500),
+  code_challenge: z.string().regex(/^[\w-]{43}$/),
+  code_challenge_method: z.literal('S256'),
+  state: z.string().max(4_000).optional(),
+  resource: z.string().max(500).optional(),
+});
+export type ConnectInput = z.infer<typeof ConnectInput>;
+
+/** Who is asking. The assistant chose the name itself, but not the site. */
+export const ConnectAsk = z.object({
+  name: z.string(),
+  /** Where the user goes back to. Null for an app on their computer. */
+  site: z.string().nullable(),
+  known: z.boolean(),
+});
+export type ConnectAsk = z.infer<typeof ConnectAsk>;
+
 /** POST /api/eval/token. The contract's words, plus the ones people are likely to send instead. */
 export const EvalTokenInput = lenient(
   {

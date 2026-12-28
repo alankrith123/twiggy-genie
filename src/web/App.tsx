@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ProfileView } from '../shared/schemas';
 import { ApiError, api, messageOf } from './api';
 import { AuthScreen } from './components/AuthScreen';
+import { ConnectPage } from './components/ConnectPage';
 import { GroupPage } from './components/GroupPage';
 import { Home } from './components/Home';
 import { Logo } from './components/ui';
@@ -14,6 +15,12 @@ export function App() {
 
 function Site() {
   const [session, setSession] = useState<Session>({ state: 'loading' });
+  /** Claude or another assistant sent someone here to sign in. */
+  const isConnecting = location.pathname === '/authorize';
+  const logOut = async () => {
+    await api.logOut().catch(() => {});
+    setSession({ state: 'out' });
+  };
 
   useEffect(() => {
     api.me().then(
@@ -45,16 +52,15 @@ function Site() {
         </main>
       );
     case 'out':
-      return <AuthScreen onDone={(me) => setSession({ state: 'in', me })} />;
+      return <AuthScreen isConnecting={isConnecting} onDone={(me) => setSession({ state: 'in', me })} />;
     case 'in':
-      return (
+      return isConnecting ? (
+        <ConnectPage me={session.me} onLogOut={logOut} />
+      ) : (
         <Home
           me={session.me}
           onProfile={(me) => setSession({ state: 'in', me })}
-          onLogOut={async () => {
-            await api.logOut().catch(() => {});
-            setSession({ state: 'out' });
-          }}
+          onLogOut={logOut}
         />
       );
   }

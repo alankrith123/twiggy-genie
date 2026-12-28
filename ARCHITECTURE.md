@@ -26,6 +26,7 @@ flowchart LR
 |---|---|
 | `users` | Login, address, diet, allergies, default budget |
 | `tokens` | Session and MCP tokens. Only a hash is stored |
+| `connect_codes` | What an assistant swaps for a token, within two minutes. Only a hash is stored |
 | `restaurants`, `dishes` | The supplied dataset |
 | `carts`, `cart_items` | One cart per user, from one restaurant, plus limits given for this order only, and which friend asked for what |
 | `confirmations` | Ids from `preview_order`: user, cart fingerprint, step, expiry, used or not |
@@ -86,6 +87,20 @@ The first eval run showed two more habits. Asked for a dish the user is allergic
 
 An assistant we did not write showed one more. Claude passed the user's usual budget on as `max_total`, which is meant for a price the user names. So "make it two" was refused, although nobody had set a limit. The description of `max_total` and the server's instructions now tell the two apart.
 
+If the model fails after its work is done, for example when the free calls run out right after an order was placed, code writes the last words, in `src/server/agent/closing.ts`. Nobody should read "please try again" under a placed order.
+
+## Signing in from Claude and other assistants
+
+An assistant that only knows our address is told where to sign in. It sends its user to our page, the user logs in and says yes, and the assistant swaps a code for a token. This is OAuth 2.1, the way the MCP specification asks for it. The code is in `src/server/services/connect.ts`.
+
+- **The result is a normal MCP token, good for 90 days.** It can shop, but not change the address, diet or allergies. The user sees it under **Connect** and can end it there.
+- **Registering stores nothing.** MCP lets any assistant register, so a stranger could fill a table. The id we give out simply holds the assistant's name and addresses.
+- **The page names the site that gets the code.** An assistant chooses its own name, so anyone can call itself "Claude". When we do not know the site, the page says so, and a "no" does not take the user there.
+- **The yes is for exactly what the page showed.** A review before this went live found a link with two assistants in it: the page named claude.ai, and the answer went to the other site, because the server and the browser read the link differently. Now the page reads it once and uses that for both.
+- **Few addresses are allowed:** https, this computer, and the one Cursor signs in with. Other app links can make an app do something, such as install a server.
+- **A code works once, for two minutes, and only for the assistant that asked.** Postgres reads and deletes it in one step, so sending it twice at the same moment does not help.
+- **The yes needs a login on our website.** An assistant's token cannot let in another assistant, and another site cannot press the button.
+
 ## Orders over time
 
 `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`. Each active order has one timer. The next step's time is also stored, so after a restart or a sleep the status is corrected when the order is read. A normal order takes about three minutes, so it can be watched in a demo.
@@ -133,8 +148,9 @@ The owner makes a link in the cart. Friends who open it see the cart and the men
 
 - **One service, not several.** It is simpler to run and to explain. Copies of it share only the database, so a change made in another copy reaches an open page within about two seconds. Postgres `LISTEN/NOTIFY` would be faster, but each copy would need a connection that never closes.
 - **The model calls `place_order`, and code decides if it may.** Letting code place the order would save two model calls per order, but the tool trace would no longer show the whole flow.
+- **Assistants register by themselves.** The newest MCP version prefers an id that is the address of a document about the assistant. Our server would then have to open addresses that strangers give it. The assistants we looked at still know the older way too.
 - **Yes detection is strict.** An unusual yes can be missed, and Genie then asks again. That is better than ordering by mistake.
-- **Free model plan.** One order takes about six model calls, and the free plan allows 100 a day for each model. When the main model is out of calls, the same request goes at once to one of two smaller ones, in `src/server/agent/model.ts`. They are less tested, but the checks in code are the same for every model. If all three are busy, a reply waits up to 45 seconds and then says how long it will be. The provider can be changed in the settings.
+- **Free model plan.** One order takes about seven model calls, and the free plan allows 100 a day for each model. When the main model is out of calls, the same request goes at once to one of two smaller ones, in `src/server/agent/model.ts`. They are less tested, but the checks in code are the same for every model. If all three are busy, a model at a second provider can take over, also in the middle of an order. That is optional, and has not been tried with a real key yet. Without it, a reply waits up to 45 seconds and then says how long it will be. The provider can be changed in the settings.
 - **Search is plain word matching with a spelling list.** It is predictable and testable, but it won't understand an unusual description of a dish.
 
 ## Known limits
@@ -143,4 +159,4 @@ The owner makes a link in the cart. Friends who open it see the cart and the men
 - Allergies outside the seven in the dataset can only be matched by dish name. The user is warned about this.
 - Voice is for English and Hinglish. A very short Hinglish yes, such as "haan ji" alone, can be written down wrongly, and Genie then asks again. The free plan allows 100 recordings a day.
 - In a group order every dish has to suit the owner, so friends of a vegetarian cannot add chicken.
-- Tokens for assistants are pasted in by hand. There is no OAuth sign-in yet, so ChatGPT cannot connect with one.
+- Signing in from an assistant was tested with Claude Code, MCP Inspector and two versions of the MCP SDK. Claude's own app and ChatGPT use the same standard, but we have not tried them.

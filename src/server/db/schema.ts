@@ -78,6 +78,17 @@ export const tokens = pgTable(
   (t) => [index('tokens_user').on(t.userId)],
 );
 
+/** An assistant swaps one of these for a token, once and within two minutes, after its user said yes. */
+export const connectCodes = pgTable('connect_codes', {
+  codeHash: text('code_hash').primaryKey(),
+  userId: userId(),
+  clientId: text('client_id').notNull(),
+  redirectUri: text('redirect_uri').notNull(),
+  /** A hash of a text that only the assistant knows. */
+  challenge: text('challenge').notNull(),
+  expiresAt: timestamptz('expires_at').notNull(),
+});
+
 export const restaurants = pgTable(
   'restaurants',
   {

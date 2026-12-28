@@ -62,6 +62,7 @@ The first start creates the tables and loads the dataset. Without `GROQ_API_KEY`
 | `GROQ_API_KEY` | for the chat and voice | Key from console.groq.com |
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | no | Use another OpenAI-compatible provider |
 | `LLM_RESERVE_MODELS` | no | Models that answer when `LLM_MODEL` has no calls left. On Groq the default is `openai/gpt-oss-20b,qwen/qwen3.8-27b`. `none` turns this off |
+| `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_API_KEY`, `LLM_BACKUP_MODEL` | no | A model at a second provider, such as Cloudflare Workers AI. It answers when all models above are busy, and then gets the visitor's messages too. All three or none |
 | `LLM_LONGEST_WAIT_S` | no | The longest one reply may wait for a free model, in seconds. Default 45 |
 | `PORT` | no | Default 3000 |
 
@@ -69,12 +70,16 @@ To host your own copy on Vercel, set `DATABASE_URL` and `GROQ_API_KEY` in the pr
 
 ## Connect an assistant
 
-Sign in, open **Connect**, and create a token. Then add an MCP server to your assistant with the URL `https://twiggy-genie-alankrith.vercel.app/mcp` and the header `Authorization: Bearer <token>`. In Claude Code that is one command:
+Your assistant only needs the address `https://twiggy-genie-alankrith.vercel.app/mcp`. It opens our page, you sign in or press **Try it without signing up**, say yes, and it can order for you.
+
+In Claude, open Settings, then Connectors, and add a custom connector with that address. In Claude Code:
 
 ```bash
-claude mcp add --transport http twiggy-genie https://twiggy-genie-alankrith.vercel.app/mcp \
-  --header "Authorization: Bearer <token>"
+claude mcp add --transport http twiggy-genie https://twiggy-genie-alankrith.vercel.app/mcp
+claude mcp login twiggy-genie
 ```
+
+A token works too, in the header `Authorization: Bearer <token>`. Take the one from `/api/eval/token` above, or make one under **Connect** in the app. That window also has ready settings for Claude Desktop, Claude Code, Cursor, Gemini CLI and MCP Inspector, and it lists everything that is connected, so you can end it there.
 
 The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`.
 
@@ -84,7 +89,8 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 |---|---|
 | Sign up, log in, profile (address, diet, allergies, budget) | Done |
 | Search and filters, menus, carts, order lifecycle, closed restaurants | Done |
-| MCP server: typed schemas, a token per user, confirmation flow | Done. Tested with Claude Code as a real assistant, and with the current and the previous MCP SDK |
+| MCP server: typed schemas, a token per user, confirmation flow | Done. Tested with Claude Code as a real assistant, MCP Inspector, `mcp-remote` (the bridge for Claude Desktop), and the current and the previous MCP SDK |
+| Signing in from an assistant that only knows the address | Done. Tested with Claude Code and MCP Inspector. Not tried yet with Claude's own app and ChatGPT, which use the same standard |
 | Genie: orders in plain language, edits, one clarifying question, waits for a yes | Done. 16 of the first 20 eval tasks were right. See below for what went wrong |
 | Guardrails in code: allergies, diet, second yes above ₹2,000, hostile text in restaurant data | Done |
 | Evals | 40 intents and 7 extra tasks. Genie has done 20 intents so far, and Claude Code all 47 tasks |

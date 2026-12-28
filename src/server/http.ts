@@ -1,3 +1,4 @@
+import { OAuthError } from '@modelcontextprotocol/server';
 import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { ZodError } from 'zod';
@@ -59,6 +60,11 @@ export function readCookie(req: Request, name: string): string | undefined {
     if (key === name) return value.join('=');
   }
   return undefined;
+}
+
+/** This site's address, as the caller typed it. Not from X-Forwarded-Host, which any caller can add. */
+export function publicUrl(req: Request): string {
+  return `${req.protocol}://${req.get('host')}`;
 }
 
 function isSameOrigin(req: Request): boolean {
@@ -125,6 +131,8 @@ export const handleErrors: ErrorRequestHandler = (error, _req, res, next) => {
     res.status(status).json({ error: error.code, message: error.message, ...error.details });
   } else if (error instanceof HttpError) {
     res.status(error.status).json({ error: error.code, message: error.message });
+  } else if (error instanceof OAuthError) {
+    res.status(400).json({ ...error.toResponseObject(), message: error.message });
   } else if (error instanceof ZodError) {
     const issues = error.issues.map(({ path, message }) => ({ field: path.join('.'), message }));
     const message = issues.map(({ field, message }) => (field ? `${field}: ${message}` : message)).join(' ');

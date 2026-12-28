@@ -12,6 +12,7 @@
   },
   "rewrites": [
     { "source": "/(api|mcp|healthz)(.*)", "destination": "/api" },
+    { "source": "/.well-known/oauth-(.*)", "destination": "/api" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

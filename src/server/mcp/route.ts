@@ -1,8 +1,9 @@
 import { requireBearerAuth } from '@modelcontextprotocol/express';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { OAuthError, OAuthErrorCode, createMcpHandler } from '@modelcontextprotocol/server';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import type { User } from '../db/schema';
+import { publicUrl } from '../http';
 import type { Ctx } from '../services/context';
 import { findTokenOwner } from '../services/users';
 import { usualOrders } from '../services/usual';
@@ -24,21 +25,24 @@ export function mcpRoute(ctx: Ctx): Router {
       { onerror: (error) => console.warn('MCP request refused:', error.message) },
     ),
   );
-  const bearer = requireBearerAuth({
-    verifier: {
-      async verifyAccessToken(token) {
-        const owner = await findTokenOwner(ctx, token);
-        if (!owner) throw new OAuthError(OAuthErrorCode.InvalidToken, 'This token is not valid or has expired.');
-        return {
-          token,
-          clientId: owner.user.id,
-          scopes: [],
-          expiresAt: Math.floor(owner.expiresAt.getTime() / 1000),
-          extra: { user: owner.user },
-        };
-      },
+  const verifier = {
+    async verifyAccessToken(token: string) {
+      const owner = await findTokenOwner(ctx, token);
+      if (!owner) throw new OAuthError(OAuthErrorCode.InvalidToken, 'This token is not valid or has expired.');
+      return {
+        token,
+        clientId: owner.user.id,
+        scopes: [],
+        expiresAt: Math.floor(owner.expiresAt.getTime() / 1000),
+        extra: { user: owner.user },
+      };
     },
-  });
+  };
+  /** Without a valid token, the answer says where an assistant can get one: see routes/connect.ts. */
+  const bearer: RequestHandler = (req, res, next) => {
+    const resourceMetadataUrl = `${publicUrl(req)}/.well-known/oauth-protected-resource/mcp`;
+    requireBearerAuth({ verifier, resourceMetadataUrl })(req, res, next);
+  };
 
   router.use((req, res, next) => {
     // Any website may call this, because only a bearer token counts here. Cookies are never read.

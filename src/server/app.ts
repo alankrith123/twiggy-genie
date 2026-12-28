@@ -5,6 +5,7 @@ import { mcpRoute } from './mcp/route';
 import { accountRoutes } from './routes/account';
 import { chatRoutes } from './routes/chat';
 import { commerceRoutes } from './routes/commerce';
+import { connectRoutes } from './routes/connect';
 import { groupRoutes } from './routes/group';
 import { voiceRoutes } from './routes/voice';
 import type { Ctx } from './services/context';
@@ -35,6 +36,7 @@ export function createApp({ ctx, models = null, speech = null, production = fals
 
   app.use(express.json({ limit: '256kb' }));
   app.use('/mcp', mcpRoute(ctx));
+  app.use(connectRoutes(ctx));
   app.use(
     '/api',
     accountRoutes(ctx, { secureCookies: production }),

@@ -396,6 +396,29 @@ select {
   min-height: 0;
 }
 
+.splash > small {
+  max-width: calc(100vw - 2rem);
+  text-align: center;
+}
+
+.connect {
+  gap: 1rem;
+  width: min(100vw - 2rem, 460px);
+  padding: 1.5rem;
+}
+
+.connect h1 {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.connect ul {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
 .auth {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

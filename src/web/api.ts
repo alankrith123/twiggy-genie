@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { GenieMessage } from '../shared/chat';
 import {
   CartView,
+  ConnectAsk,
   GroupLink,
   GroupMenu,
   GroupView,
@@ -96,6 +97,12 @@ export const api = {
   tokens: () => request('GET', '/tokens', z.array(TokenView)),
   createToken: (label: string) => request('POST', '/tokens', TokenView.extend({ token: z.string() }), { label }),
   deleteToken: (id: string) => request('DELETE', `/tokens/${id}`, Done),
+
+  /** An assistant wants to connect. Both calls get the same question, from questionIn() in ConnectPage. */
+  whoAsks: (question: Record<string, string>) =>
+    request('GET', `/oauth/authorize?${new URLSearchParams(question)}`, ConnectAsk),
+  answerAssistant: (question: Record<string, string>, allow: boolean) =>
+    request('POST', '/oauth/authorize', z.object({ go_to: z.string() }), { ...question, allow }),
 };
 
 /** What a friend with a link can do. There is no account behind it, so the link goes along every time. */

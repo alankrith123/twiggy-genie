@@ -34,9 +34,17 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
   return (
     <Dialog title="Order from another assistant" onClose={onClose}>
       <p className="muted">
-        Claude, Cursor and other MCP clients get the same tools as Genie, with your diet, allergies and the preview step
-        enforced.
+        Claude, Cursor and other assistants get the same tools as Genie. Your diet, your allergies and the preview step
+        count there too.
       </p>
+      <h3>Sign in from the assistant</h3>
+      <p className="muted">
+        In Claude, open Settings, then Connectors, and add a custom connector with this address. It brings you here to
+        sign in.
+      </p>
+      <Copyable text={url} />
+
+      <h3>Or use a token</h3>
       <form className="row" onSubmit={create}>
         <label className="field">
           <span>Where will you use it?</span>
@@ -58,7 +66,7 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
 
       {tokens.length > 0 && (
         <>
-          <h3>Your tokens</h3>
+          <h3>Connected assistants</h3>
           <ul className="past">
             {tokens.map((token) => (
               <li key={token.id}>
@@ -74,7 +82,7 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
                     })
                   }
                 >
-                  Revoke
+                  Disconnect
                 </button>
               </li>
             ))}
@@ -82,8 +90,7 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
         </>
       )}
 
-      <h3>Settings</h3>
-      <Copyable text={url} />
+      <h3>Settings with a token</h3>
       {setupsFor(url, fresh ?? 'YOUR_TOKEN').map(({ client, where, text }) => (
         <details key={client} className="setup">
           <summary>{client}</summary>

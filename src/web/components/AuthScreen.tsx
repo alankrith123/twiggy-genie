@@ -9,8 +9,8 @@ interface Props {
   onDone(me: ProfileView): void;
 }
 
-export function AuthScreen({ onDone }: Props) {
-  const [isNew, setIsNew] = useState(true);
+export function AuthScreen({ onDone, isConnecting }: Props & { isConnecting: boolean }) {
+  const [isNew, setIsNew] = useState(!isConnecting);
   const [profile, setProfile] = useState<ProfileInput>(EMPTY_PROFILE);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,7 @@ export function AuthScreen({ onDone }: Props) {
     <main className="auth">
       <section className="auth-pitch">
         <Logo />
-        <h1>Say what you feel like. Genie orders it, safely.</h1>
+        <h1>{isConnecting ? 'Sign in to connect your assistant.' : 'Say what you feel like. Genie orders it, safely.'}</h1>
         <p className="quote">“Something spicy under ₹300 in 30 minutes, no peanuts, I’m vegetarian.”</p>
         <ul>
           <li>Never adds a dish with your allergens or against your diet</li>
