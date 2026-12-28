@@ -83,7 +83,7 @@ export function ConnectPage({ me, onLogOut }: Props) {
         <small role="status">
           {status || (
             <>
-              Signed in as {me.email}.{' '}
+              Signed in as {me.email ?? me.name}.{' '}
               <button className="link" onClick={onLogOut}>
                 Use another account
               </button>

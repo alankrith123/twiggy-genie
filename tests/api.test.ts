@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createApp } from '../src/server/app';
 import { tokens, users } from '../src/server/db/schema';
 import { securityHeaders } from '../src/server/http';
 import { EventBus } from '../src/server/services/events';
-import { startServer, type TestServer } from './helpers/server';
+import { startServer, type Reply, type TestServer } from './helpers/server';
 
 let api: TestServer;
 beforeAll(async () => {
@@ -111,6 +112,33 @@ describe('accounts', () => {
     expect((await api.call('GET', '/api/me', { headers })).status).toBe(200);
     await api.call('POST', '/api/auth/logout', { headers });
     expect((await api.call('GET', '/api/me', { headers })).status).toBe(401);
+  });
+
+  describe('for a guest', () => {
+    const place = { city: 'Bengaluru', area: 'Indiranagar', address: '' };
+    const profile = { diet: 'nonveg', allergens: ['peanut'], budget: 500, ...place };
+
+    it('makes a new one that stays and that nobody can log in to', async () => {
+      const [one, two] = await Promise.all([1, 2].map(() => api.call('POST', '/api/auth/guest', { body: profile })));
+      expect(one!.body).toEqual({ name: 'Guest', email: null, ...profile });
+      const cart = (reply: Reply, method = 'GET', path = '/api/cart', body?: object) =>
+        api.call(method, path, { headers: { Cookie: cookieOf(reply) }, ...(body && { body }) });
+      expect((await cart(one!, 'POST', '/api/cart/items', { dish_id: 'D0001' })).body.items).toHaveLength(1);
+      expect((await cart(two!)).body.items).toEqual([]);
+
+      const guests = await api.world.ctx.db.select().from(users).where(eq(users.name, 'Guest'));
+      expect(guests).toHaveLength(2);
+      for (const guest of guests) expect(guest).toMatchObject({ isEval: false, passwordHash: null });
+    });
+
+    it.each(['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data'])(
+      'does nothing for a form on another site, sent as %s',
+      async (type) => {
+        const reply = await api.call('POST', '/api/auth/guest', { body: profile, headers: { 'Content-Type': type } });
+        expect(reply.status).toBe(400);
+        expect(reply.headers.get('set-cookie')).toBeNull();
+      },
+    );
   });
 
   it('logs in, and says the same thing for a wrong password and an unknown email', async () => {
@@ -304,6 +332,7 @@ it('counts each visitor alone, also behind the proxies of Render', async () => {
   vi.stubEnv('RENDER', 'true');
   expect(await throughRender('203.0.113.7')).not.toBe(await throughRender('203.0.113.8'));
   expect(await throughRender('203.0.113.7')).toBe(await throughRender('203.0.113.7'));
+  expect(await counted({ 'X-Forwarded-For': '203.0.113.7' })).not.toBe(await counted({ 'X-Forwarded-For': '203.0.113.8' }));
 });
 
 it('gives the pages Vercel serves the same headers as our own server', async () => {

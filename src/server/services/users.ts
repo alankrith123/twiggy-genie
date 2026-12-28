@@ -35,6 +35,15 @@ export async function signUp(ctx: Ctx, input: SignUpInput): Promise<User | null>
   return user ?? null;
 }
 
+/** For someone who only wants to look. With no email and no password, nobody can log in to it later. */
+export async function createGuest(ctx: Ctx, profile: ProfileInput): Promise<User> {
+  const [guest] = await ctx.db
+    .insert(users)
+    .values({ name: 'Guest', ...profileColumns(profile) })
+    .returning();
+  return guest!;
+}
+
 /** Null for a wrong password and for an unknown email alike. */
 export async function logIn(ctx: Ctx, input: LogInInput): Promise<User | null> {
   const [user] = await ctx.db.select().from(users).where(eq(users.email, input.email));

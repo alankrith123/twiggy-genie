@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { DEFAULT_BUDGET, rupees } from '../../shared/domain';
-import type { ProfileInput, ProfileView, SignUpInput } from '../../shared/schemas';
+import type { ProfileInput, ProfileView } from '../../shared/schemas';
 import { api, messageOf } from '../api';
 import { EMPTY_PROFILE, ProfileFields } from './ProfileFields';
 import { Logo } from './ui';
@@ -95,16 +95,8 @@ export function AuthScreen({ onDone, isConnecting }: Props & { isConnecting: boo
   );
 }
 
-/** For someone who only wants to look. Each gets a new account, so nobody shares a cart with a stranger. */
-export function newGuest(): SignUpInput {
-  return {
-    ...EMPTY_PROFILE,
-    allergens: ['peanut'],
-    name: 'Guest',
-    email: `guest-${crypto.randomUUID().slice(0, 8)}@twiggy.example`,
-    password: crypto.randomUUID(),
-  };
-}
+/** For someone who only wants to look: the example on this page. */
+export const GUEST: ProfileInput = { ...EMPTY_PROFILE, allergens: ['peanut'] };
 
 function TryIt({ onDone }: Props) {
   const [error, setError] = useState('');
@@ -114,7 +106,7 @@ function TryIt({ onDone }: Props) {
     setBusy(true);
     setError('');
     try {
-      onDone(await api.signUp(newGuest()));
+      onDone(await api.tryIt(GUEST));
     } catch (failure) {
       setError(messageOf(failure));
       setBusy(false);

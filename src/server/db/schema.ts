@@ -42,7 +42,7 @@ export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    /** Null for eval users, who can only be reached with their token. */
+    /** Null for eval users and guests: nobody can log in as them, they only have their token. */
     email: text('email').unique(),
     passwordHash: text('password_hash'),
     name: text('name').notNull(),

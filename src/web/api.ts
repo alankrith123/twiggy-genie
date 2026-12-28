@@ -76,6 +76,7 @@ const SavedChat = z.object({ id: z.string().nullable(), messages: z.array(z.cust
 export const api = {
   me: () => request('GET', '/me', ProfileView),
   signUp: (input: SignUpInput) => request('POST', '/auth/signup', ProfileView, input),
+  tryIt: (input: ProfileInput) => request('POST', '/auth/guest', ProfileView, input),
   logIn: (input: LogInInput) => request('POST', '/auth/login', ProfileView, input),
   logOut: () => request('POST', '/auth/logout', Done),
   saveProfile: (input: ProfileInput) => request('PUT', '/me', ProfileView, input),

@@ -29,7 +29,7 @@ export function ProfileDialog({ me, onSaved, onClose, onLogOut }: Props) {
   return (
     <Dialog title="Your profile" onClose={onClose}>
       <p className="muted">
-        {me.name}, {me.email}
+        {[me.name, me.email].filter(Boolean).join(', ')}
       </p>
       <form onSubmit={save}>
         <ProfileFields value={value} onChange={setValue} />

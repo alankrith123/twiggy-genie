@@ -21,6 +21,7 @@ import {
   MCP_TOKEN_LASTS_MS,
   SESSION_LASTS_MS,
   createEvalUser,
+  createGuest,
   deleteMcpToken,
   issueToken,
   listMcpTokens,
@@ -55,6 +56,11 @@ export function accountRoutes(ctx: Ctx, options: { secureCookies: boolean }): Ro
     const user = await signUp(ctx, SignUpInput.parse(req.body));
     if (!user) throw new HttpError(409, 'EMAIL_TAKEN', 'There is already an account with this email.');
     await startSession(res, user);
+  });
+
+  // As JSON, like the other two: a page of another site can't send that, so it can't swap a visitor's account.
+  router.post('/auth/guest', limitRequests({ perMinutes: 15, max: 60 }), async (req, res) => {
+    await startSession(res, await createGuest(ctx, ProfileInput.parse(req.body)));
   });
 
   router.post('/auth/login', guard, async (req, res) => {
