@@ -9,7 +9,7 @@ Food ordering for a delivery app in six Indian cities. Use it from any MCP assis
 - **Second copy**, in case the first one does not answer: https://twiggy-genie-alankrith.vercel.app
 - **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
-The live app is one service on Render, set up by `render.yaml`. The second copy is the same code on Vercel, set up by `vercel.json`. Both use one database, so your account, token, cart and orders are the same on both. What is different between them is in [ARCHITECTURE.md](ARCHITECTURE.md#where-it-runs).
+The live app is one service on Render, as `render.yaml` describes it. The second copy is the same code on Vercel, set up by `vercel.json`. Both use one database, so your account, token, cart and orders are the same on both. What is different between them is in [ARCHITECTURE.md](ARCHITECTURE.md#where-it-runs).
 
 The chat uses a free model plan, with 100 calls and 200,000 tokens a day for each model. An order takes about seven calls. When the main model has nothing left, two smaller ones take over, so there is room for roughly 35 to 50 orders a day. After that Genie says how long to wait, and everything else keeps working.
 

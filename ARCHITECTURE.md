@@ -109,7 +109,7 @@ Delivery time is preparation plus travel, at 3 minutes a kilometre from the user
 
 ## Where it runs
 
-The live app is one Node service on Render. Render's free plan puts it to sleep after 15 minutes without a request, and waking it takes about a minute. On 28 December one wake-up did not finish at all. So the app asks for its own public `/healthz` every ten minutes, which counts as a request. That page does not touch the database, so the database can still sleep.
+The live app is one Node service on Render. Render's free plan puts it to sleep after 15 minutes without a request, and waking it takes a minute or more. So the app asks for its own public `/healthz` every ten minutes, which counts as a request. That page does not touch the database, so the database can still sleep.
 
 A second copy of the same code runs on Vercel, with the same database. Vercel serves the built pages. Everything else is one function: `api/index.js` runs `src/server/vercel.ts`, the same app as `src/server/index.ts` without a port of its own. Vercel can put it to sleep, run several copies and cut a response off after five minutes. So nothing important may live only in memory:
 
