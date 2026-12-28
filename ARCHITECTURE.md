@@ -117,7 +117,7 @@ Whisper makes up words when nobody speaks, and one of them could be a yes. What 
 
 The owner makes a link in the cart. Friends who open it see the cart and the menu, and add what they want. They need no account. The code is in `src/server/services/group.ts`.
 
-- **The link opens one cart and nothing else.** It is a random secret, stored only as a hash. It ends after two hours, when the owner stops sharing, and when the cart is ordered or emptied. After an order, friends can still see how far it is.
+- **The link opens one cart and nothing else.** It is a random secret, stored only as a hash. It ends after two hours, when the owner stops sharing or empties the cart, and when the order is placed. Friends can then still see how far that order is.
 - **Friends' dishes go through `addToCart` like all others.** So they meet the owner's diet and allergies, and the second yes above ₹2,000 counts the whole cart. When a dish is refused, friends are not told why, because the reason can be the owner's allergy.
 - **Only the owner orders.** A change by a friend makes an older preview invalid, so nobody pays for a dish that came in after they looked.
 - **Names never reach a model.** A stranger can type anything as a name. It is shown on the page, and it is in no tool result.

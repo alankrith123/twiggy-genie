@@ -29,6 +29,7 @@ export interface CartState {
   /** Given in chat for this order only. */
   extraAllergens: string[];
   extraDiet: Diet | null;
+  /** Null once the link has expired, so that it does not open an order made later. */
   groupHash: string | null;
 }
 
@@ -176,12 +177,13 @@ export async function readCart(db: Db, userId: string, now: Date): Promise<CartS
     .orderBy(asc(cartItems.addedAt), asc(cartItems.dishId));
 
   const fresh = row && now.getTime() - row.carts.updatedAt.getTime() < EXTRA_LIMITS_LAST_MS;
+  const { groupHash = null, groupUntil = null } = row?.carts ?? {};
   return {
     restaurant: row?.restaurants ?? null,
     lines,
     extraAllergens: fresh ? row.carts.extraAllergens : [],
     extraDiet: fresh ? row.carts.extraDiet : null,
-    groupHash: row?.carts.groupHash ?? null,
+    groupHash: groupUntil && groupUntil > now ? groupHash : null,
   };
 }
 

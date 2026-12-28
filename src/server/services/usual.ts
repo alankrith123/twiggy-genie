@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import type { UsualOrder } from '../../shared/schemas';
 import { dishes, orderItems, orders, restaurants, type User } from '../db/schema';
 import type { Ctx } from './context';
@@ -11,13 +11,14 @@ const OFFERED = 3;
 /**
  * What this user orders, most often first, for "my usual". It is worked out from the past orders each
  * time, so there is no second copy that could go stale. An order they could not have again right now is
- * left out: it breaks a new allergy or diet, or the restaurant is closed or in another city.
+ * left out: it breaks a new allergy or diet, or the restaurant is closed or in another city. So is a group
+ * order, because it is mostly what their friends like.
  */
 export async function usualOrders({ db }: Pick<Ctx, 'db'>, user: User): Promise<UsualOrder[]> {
   const recent = db
     .select({ id: orders.id })
     .from(orders)
-    .where(and(eq(orders.userId, user.id), ne(orders.status, 'CANCELLED')))
+    .where(and(eq(orders.userId, user.id), ne(orders.status, 'CANCELLED'), isNull(orders.groupHash)))
     .orderBy(desc(orders.placedAt))
     .limit(ORDERS_LOOKED_AT);
   const lines = await db

@@ -75,7 +75,7 @@ export async function viewGroup(ctx: Ctx, link: string, guest: string): Promise<
   if (!owner) return viewOrdered(ctx, link);
 
   const cart = await readCart(ctx.db, owner.id, ctx.now());
-  const { restaurant, total, eta_minutes } = toCartView(owner, cart);
+  const { restaurant, total } = toCartView(owner, cart);
   return {
     owner: firstName(owner),
     restaurant,
@@ -89,7 +89,7 @@ export async function viewGroup(ctx: Ctx, link: string, guest: string): Promise<
       mine: guests[guest]?.quantity ?? 0,
     })),
     total,
-    eta_minutes,
+    eta_minutes: null,
   };
 }
 
@@ -118,9 +118,12 @@ export async function groupMenu(ctx: Ctx, link: string): Promise<GroupMenu> {
 export async function askForDish(
   ctx: Ctx,
   link: string,
-  dishId: string,
+  rawId: string,
   { guest, name, quantity }: GroupDishInput,
 ): Promise<GroupView> {
+  // The id as addToCart reads it. "d0001" would otherwise look like a dish nobody has asked for yet, and
+  // replace what everyone else wants.
+  const dishId = rawId.trim().toUpperCase();
   const found = await ownerOfCart(ctx.db, link, ctx.now());
   if (!found) throw linkOver();
 
@@ -183,7 +186,8 @@ async function viewOrdered(ctx: Ctx, link: string): Promise<GroupView> {
     status,
     items: items.map((item) => ({ ...item, asked: [], mine: 0 })),
     total,
-    eta_minutes,
+    // Anyone can look up how long a dish takes to cook, and the exact rest would tell where the owner lives.
+    eta_minutes: Math.ceil(eta_minutes / 10) * 10,
   };
 }
 
@@ -196,10 +200,9 @@ async function ownerOfCart(db: Db, link: string, now: Date): Promise<User | unde
   return found?.owner;
 }
 
-/** Our refusals are written for the owner's assistant, and name the owner's allergy or diet. */
+/** Our refusals are written for the owner's assistant. They name the owner's allergy, diet or city. */
 function forFriends(error: unknown): unknown {
-  const code = error instanceof RuleError ? error.code : '';
-  return ['ALLERGEN_CONFLICT', 'DIET_CONFLICT', 'DIFFERENT_RESTAURANT', 'DISH_NOT_FOUND'].includes(code)
+  return error instanceof RuleError && error.code !== 'QUANTITY_LIMIT'
     ? new RuleError('DISH_NOT_FOUND', 'That dish is not on offer for this order. Please pick another one.')
     : error;
 }

@@ -176,11 +176,11 @@ export type GroupMenu = z.infer<typeof GroupMenu>;
 /** How many of one dish a friend wants in total. Sending it twice changes nothing. */
 export const GroupDishInput = z.object({
   guest: z.uuid(),
-  /** The owner and the other friends see it, so it has to look like a name. */
+  /** The owner and the other friends see it, so it has to look like a name, without a tower of accents. */
   name: z
     .string()
     .trim()
-    .regex(/^\p{L}[\p{L}\p{M}\p{N} .'’-]{0,23}$/u, 'Please use a short name, up to 24 letters.'),
+    .regex(/^(?!.*\p{M}{5})\p{L}[\p{L}\p{M}\p{N} .'’-]{0,23}$/u, 'Please use a short name, up to 24 letters.'),
   quantity: z.number().int().min(0).max(10),
 });
 export type GroupDishInput = z.infer<typeof GroupDishInput>;
