@@ -121,6 +121,16 @@ it('asks the next model when one is busy, and says who answered', async () => {
   expect(groq.asked()).toEqual(['gpt-oss-120b']);
 });
 
+it('asks only gpt-oss to think little, because the same setting makes Qwen forget the dish in a search', async () => {
+  const groq = await fakeGroq([busy(20), busy(20), says('Hi.')]);
+  await groq.say('hi');
+  expect(groq.requests.map(({ model, reasoning_effort }) => [model, reasoning_effort])).toEqual([
+    ['openai/gpt-oss-120b', 'low'],
+    ['openai/gpt-oss-20b', 'low'],
+    ['qwen/qwen3.8-27b', undefined],
+  ]);
+});
+
 it('counts an overloaded model as busy, and passes over a reserve model that is gone', async () => {
   const groq = await fakeGroq([busy(undefined, 503), busy(undefined, 404), says('Hi.')]);
   expect((await groq.say('hi')).metadata.model).toBe('qwen/qwen3.8-27b');

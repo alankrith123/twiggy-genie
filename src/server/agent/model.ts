@@ -104,7 +104,13 @@ function isBusy({ status }: Response): boolean {
   return status === 429 || status === 503;
 }
 
+/**
+ * Thinking only a little suits gpt-oss, which always thinks. For Qwen the same setting turns thinking on,
+ * and then it searched for "paneer biryani under 300" without the name of the dish.
+ */
 function withModel(init: RequestInit | undefined, model: string): RequestInit | undefined {
   if (typeof init?.body !== 'string') return init;
-  return { ...init, body: JSON.stringify({ ...(JSON.parse(init.body) as object), model }) };
+  const { reasoning_effort, ...body } = JSON.parse(init.body) as Record<string, unknown>;
+  const thinking = model.startsWith('openai/gpt-oss') && { reasoning_effort };
+  return { ...init, body: JSON.stringify({ ...body, ...thinking, model }) };
 }
