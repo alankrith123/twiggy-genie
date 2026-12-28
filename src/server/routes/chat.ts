@@ -52,28 +52,30 @@ export function chatRoutes(ctx: Ctx, models: ModelFactory | null): Router {
     }
     answering.add(chatId);
 
+    const history = (chat?.messages ?? []) as UIMessage[];
+    const message: UIMessage = { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] };
+    const save = async (messages: UIMessage[]) => {
+      await ctx.db
+        .insert(chats)
+        .values({ id: chatId, userId: user.id, messages, updatedAt: ctx.now() })
+        .onConflictDoUpdate({
+          target: chats.id,
+          set: { messages, updatedAt: ctx.now() },
+          setWhere: and(eq(chats.id, chatId), eq(chats.userId, user.id)),
+        });
+    };
+
     try {
+      // Saved before the reply as well, so a page reload in the meantime does not lose what the user said.
+      await save([...history, message]);
       const stream = await answer({
         models,
         mcpUrl: `http://127.0.0.1:${req.socket.localPort}/mcp`,
         token,
         budget: user.budget,
-        history: (chat?.messages ?? []) as UIMessage[],
-        message: { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] },
-        async onEnd(messages) {
-          try {
-            await ctx.db
-              .insert(chats)
-              .values({ id: chatId, userId: user.id, messages, updatedAt: ctx.now() })
-              .onConflictDoUpdate({
-                target: chats.id,
-                set: { messages, updatedAt: ctx.now() },
-                setWhere: and(eq(chats.id, chatId), eq(chats.userId, user.id)),
-              });
-          } finally {
-            answering.delete(chatId);
-          }
-        },
+        history,
+        message,
+        onEnd: (messages) => save(messages).finally(() => answering.delete(chatId)),
       });
       // Read to the end even if the browser goes away, so the turn is always finished and saved.
       const [forBrowser, forUs] = stream.tee();

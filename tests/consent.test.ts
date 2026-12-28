@@ -73,7 +73,8 @@ describe('pendingConfirmation', () => {
       output,
     })),
   });
-  const user: UIMessage = { id: 'u', role: 'user', parts: [{ type: 'text', text: 'hello' }] };
+  const says = (text: string): UIMessage => ({ id: 'u', role: 'user', parts: [{ type: 'text', text }] });
+  const user = says('hello');
   const preview = ok({ confirmation_id: 'conf_1' });
 
   it('is the id shown in the last message', () => {
@@ -85,6 +86,22 @@ describe('pendingConfirmation', () => {
   it('is the second id after an order above ₹2,000 asked again', () => {
     const again = refused({ error: 'SECOND_CONFIRMATION_REQUIRED', confirmation_id: 'conf_2' });
     expect(pendingConfirmation([genie(['place_order', again])])).toBe('conf_2');
+  });
+
+  it('is still there when the reply to a yes did nothing, so that "Try again" works', () => {
+    const asked = genie(['preview_order', preview]);
+    const silent: UIMessage = { ...genie(), parts: [{ type: 'step-start' }] };
+    expect(pendingConfirmation([asked, says('yes')])).toBe('conf_1');
+    expect(pendingConfirmation([asked, says('yes'), genie(), says('yes'), silent])).toBe('conf_1');
+    expect(pendingConfirmation([asked, says('make it two'), genie()])).toBeUndefined();
+  });
+
+  it('is not a question that a reply to a yes had no time to ask', () => {
+    const again = genie(['place_order', refused({ error: 'SECOND_CONFIRMATION_REQUIRED', confirmation_id: 'conf_2' })]);
+    const history = [genie(['preview_order', preview]), says('yes'), again];
+    expect(pendingConfirmation(history)).toBeUndefined();
+    again.parts.push({ type: 'text', text: 'That is above ₹2,000. Are you sure?' });
+    expect(pendingConfirmation(history)).toBe('conf_2');
   });
 
   it.each([
@@ -103,6 +120,7 @@ describe('pendingConfirmation', () => {
     expect(askedToGoHigher([user, genie(['preview_order', over])])).toBe(true);
     expect(askedToGoHigher([genie(['preview_order', over], ['preview_order', preview])])).toBe(false);
     expect(askedToGoHigher([genie(['preview_order', over]), user])).toBe(false);
+    expect(askedToGoHigher([genie(['preview_order', over]), says('yes'), genie()])).toBe(true);
     expect(askedToGoHigher([])).toBe(false);
   });
 });

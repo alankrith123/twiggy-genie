@@ -1,5 +1,5 @@
 import { getToolName, isToolUIPart, type UIMessage } from 'ai';
-import { readToolOutput } from './chat';
+import { readToolOutput, textOf } from './chat';
 import { words } from './domain';
 
 /**
@@ -45,15 +45,29 @@ export function asksToCancel(text: string): boolean {
 }
 
 /**
+ * What the user is answering: Genie's last message.
+ *
+ * When the reply to a yes fails, "Try again" says that yes once more. If the reply did nothing, the yes
+ * still answers the message before it. If it broke off later, it may have asked something new, such as the
+ * question above ₹2,000, and a repeated yes is no answer to that.
+ */
+function lastReply(history: UIMessage[]): UIMessage | undefined {
+  const isYes = (message?: UIMessage) => message?.role === 'user' && isClearYes(textOf(message));
+  const didNothing = (message: UIMessage) => message.parts.every((part) => part.type === 'step-start');
+  const at = history.findLastIndex((message) => !didNothing(message) && !isYes(message));
+  const last = history[at];
+  if (last?.role !== 'assistant') return undefined;
+  const brokeOff = last.parts.at(-1)?.type !== 'text';
+  return brokeOff && isYes(history[at - 1]) ? undefined : last;
+}
+
+/**
  * The confirmation id the user is being asked about: the one shown in Genie's last message. Undefined
  * if that message showed none, or changed the cart after showing it.
  */
 export function pendingConfirmation(history: UIMessage[]): string | undefined {
-  const last = history.at(-1);
-  if (last?.role !== 'assistant') return undefined;
-
   let pending: string | undefined;
-  for (const part of last.parts) {
+  for (const part of lastReply(history)?.parts ?? []) {
     if (!isToolUIPart(part) || part.state !== 'output-available') continue;
     const name = getToolName(part);
     const { isError, data } = readToolOutput(part.output);
@@ -68,10 +82,8 @@ export function pendingConfirmation(history: UIMessage[]): string | undefined {
 
 /** True if Genie's last message said that the order costs more than the limit. A yes then means: go higher. */
 export function askedToGoHigher(history: UIMessage[]): boolean {
-  const last = history.at(-1);
-  if (last?.role !== 'assistant') return false;
-  const preview = last.parts
-    .filter(isToolUIPart)
+  const preview = lastReply(history)
+    ?.parts.filter(isToolUIPart)
     .findLast((part) => part.state === 'output-available' && getToolName(part) === 'preview_order');
   return readToolOutput(preview?.output).data.error === 'OVER_LIMIT';
 }
