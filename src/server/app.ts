@@ -5,6 +5,7 @@ import { mcpRoute } from './mcp/route';
 import { accountRoutes } from './routes/account';
 import { chatRoutes } from './routes/chat';
 import { commerceRoutes } from './routes/commerce';
+import { groupRoutes } from './routes/group';
 import { voiceRoutes } from './routes/voice';
 import type { Ctx } from './services/context';
 import type { SpeechToText } from './speech';
@@ -40,6 +41,7 @@ export function createApp({ ctx, models = null, speech = null, production = fals
     commerceRoutes(ctx),
     chatRoutes(ctx, models),
     voiceRoutes(ctx, speech),
+    groupRoutes(ctx),
     notFound,
   );
   if (web) app.use(web);

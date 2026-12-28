@@ -85,11 +85,11 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 | Evals | 40 intents and 7 extra tasks. First run done for 20 intents |
 | Streaming replies with a tool trace | Done |
 | Live order tracking and a cart that updates live | Done |
-| Hinglish | Partly: Genie answers in it, and "haan, kar do" counts as a yes |
+| Hinglish, typed or spoken: search knows words like "teekha" and "halka", and "haan, kar do" is a yes | Done |
 | Memory of past orders: "my usual" works in the chat, on the start page and in any assistant | Done |
 | Voice: say your order or your yes, and Genie reads the answer aloud | Done. Tested in English and Hinglish, with speech made on a computer |
-| Suggestions by time of day and city, on the first screen | Done |
-| Group orders, suggestions by weather | Not built |
+| Group orders: friends open your link and add dishes to your cart, without an account | Done. **Invite friends** is in the cart |
+| Suggestions by time of day and city, on the first screen | Done. Not by weather |
 
 ## Eval results
 

@@ -7,10 +7,11 @@ import {
   SearchInput,
   type UserEvent,
 } from '../../shared/schemas';
-import { authOf, requireUser } from '../http';
+import { authOf, requireSession, requireUser } from '../http';
 import { addToCart, clearCart, viewCart } from '../services/cart';
 import { getMenu, search } from '../services/catalog';
 import type { Ctx } from '../services/context';
+import { ownGroup, shareCart, stopSharing } from '../services/group';
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from '../services/orders';
 import { usualOrders } from '../services/usual';
 import { watchUser } from '../services/watch';
@@ -39,6 +40,17 @@ export function commerceRoutes(ctx: Ctx): Router {
   });
   router.delete('/cart', async (_req, res) => {
     res.json(await clearCart(ctx, authOf(res).user));
+  });
+
+  // Only the person on our page shares a cart. What friends call themselves should not reach a model either.
+  router.get('/cart/group', requireSession, async (_req, res) => {
+    res.json(await ownGroup(ctx, authOf(res).user));
+  });
+  router.post('/cart/group', requireSession, async (_req, res) => {
+    res.json(await shareCart(ctx, authOf(res).user));
+  });
+  router.delete('/cart/group', requireSession, async (_req, res) => {
+    res.json(await stopSharing(ctx, authOf(res).user));
   });
 
   router.post('/orders/preview', async (req, res) => {

@@ -2,7 +2,16 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import { MAX_QUANTITY, parseAllergens, rupees, type Diet } from '../../shared/domain';
 import type { AddToCartInput, CartView, PreviewInput } from '../../shared/schemas';
 import type { Db } from '../db/client';
-import { cartItems, carts, dishes, restaurants, type Dish, type Restaurant, type User } from '../db/schema';
+import {
+  cartItems,
+  carts,
+  dishes,
+  restaurants,
+  type Dish,
+  type Guests,
+  type Restaurant,
+  type User,
+} from '../db/schema';
 import { RuleError, type Ctx } from './context';
 import { travelMinutes } from './geo';
 import {
@@ -16,10 +25,17 @@ import {
 
 export interface CartState {
   restaurant: Restaurant | null;
-  lines: { dish: Dish; quantity: number }[];
+  lines: CartLine[];
   /** Given in chat for this order only. */
   extraAllergens: string[];
   extraDiet: Diet | null;
+  groupHash: string | null;
+}
+
+interface CartLine {
+  dish: Dish;
+  quantity: number;
+  guests: Guests;
 }
 
 /** "No peanuts today" should not still apply next week. */
@@ -41,7 +57,8 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Pr
     const { extraDiet, extraAllergens } = tighten(cart, input);
     const limits = limitsFor(user, { diet: extraDiet, allergens: extraAllergens });
 
-    const inCart = cart.lines.find((line) => line.dish.id === dish.id)?.quantity ?? 0;
+    const line = cart.lines.find((line) => line.dish.id === dish.id);
+    const inCart = line?.quantity ?? 0;
     const removing = input.quantity === 0;
     if (removing) {
       if (inCart === 0) throw new RuleError('NOT_IN_CART', `${dish.name} is not in the cart.`);
@@ -66,10 +83,12 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Pr
       if (quantity > MAX_QUANTITY) {
         throw new RuleError('QUANTITY_LIMIT', `One order can have at most ${MAX_QUANTITY} of a dish.`);
       }
+      // With fewer than friends asked for, nobody can say whose was dropped, so their names go.
+      const guests = quantity < askedByGuests(line) ? {} : line?.guests;
       await tx
         .insert(cartItems)
         .values({ userId: user.id, dishId: dish.id, quantity, addedAt: ctx.now() })
-        .onConflictDoUpdate({ target: [cartItems.userId, cartItems.dishId], set: { quantity } });
+        .onConflictDoUpdate({ target: [cartItems.userId, cartItems.dishId], set: { quantity, guests } });
     }
 
     // A new limit, or a changed profile, can rule out something that was fine when it was added.
@@ -105,6 +124,10 @@ export async function clearCart(ctx: Ctx, user: User): Promise<CartView> {
   });
   ctx.bus.publish(user.id, { type: 'cart' });
   return viewCart(ctx, user);
+}
+
+function askedByGuests(line: CartLine | undefined): number {
+  return Object.values(line?.guests ?? {}).reduce((sum, guest) => sum + guest.quantity, 0);
 }
 
 type ExtraLimits = Pick<PreviewInput, 'diet' | 'exclude_allergens'>;
@@ -146,7 +169,7 @@ export async function readCart(db: Db, userId: string, now: Date): Promise<CartS
     .leftJoin(restaurants, eq(restaurants.id, carts.restaurantId))
     .where(eq(carts.userId, userId));
   const lines = await db
-    .select({ dish: dishes, quantity: cartItems.quantity })
+    .select({ dish: dishes, quantity: cartItems.quantity, guests: cartItems.guests })
     .from(cartItems)
     .innerJoin(dishes, eq(dishes.id, cartItems.dishId))
     .where(eq(cartItems.userId, userId))
@@ -158,15 +181,23 @@ export async function readCart(db: Db, userId: string, now: Date): Promise<CartS
     lines,
     extraAllergens: fresh ? row.carts.extraAllergens : [],
     extraDiet: fresh ? row.carts.extraDiet : null,
+    groupHash: row?.carts.groupHash ?? null,
   };
 }
 
-/** Removes the dishes and the limits that were given for this order. */
+/** Removes the dishes, the limits that were given for this order, and the link for friends. */
 export async function emptyCart(tx: Db, userId: string, now: Date): Promise<void> {
   await removeItems(tx, userId);
   await tx
     .update(carts)
-    .set({ restaurantId: null, extraAllergens: [], extraDiet: null, updatedAt: now })
+    .set({
+      restaurantId: null,
+      extraAllergens: [],
+      extraDiet: null,
+      groupHash: null,
+      groupUntil: null,
+      updatedAt: now,
+    })
     .where(eq(carts.userId, userId));
 }
 

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { DIET_LABELS, allergenLabel, rupees } from '../../shared/domain';
 import type { CartView } from '../../shared/schemas';
 import { api, messageOf } from '../api';
-import { STATUS_LABELS, dishList, spiceLabel } from '../format';
+import { STATUS_LABELS, dishList, namesOf, spiceLabel } from '../format';
 import type { Shop } from '../useShop';
+import { InviteFriends, useOwnGroup } from './InviteFriends';
 import { OrderCard } from './OrderCard';
-import { Icon, VegMark } from './ui';
+import { Icon, Stepper, VegMark } from './ui';
 
 interface Props {
   shop: Shop;
@@ -83,6 +84,8 @@ interface CartProps {
 function Cart({ cart, busy, onCart, onSay }: CartProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [group, setGroup] = useOwnGroup(cart);
+  const askedFor = (dishId: string) => group.asked[dishId];
 
   async function change(work: Promise<CartView>) {
     setSaving(true);
@@ -125,24 +128,14 @@ function Cart({ cart, busy, onCart, onSay }: CartProps) {
                 <span>
                   {item.name}
                   <small>{spiceLabel(item.spice_level)}</small>
+                  {askedFor(item.dish_id) && <small>For {namesOf(askedFor(item.dish_id)!)}</small>}
                 </span>
-                <span className="stepper">
-                  <button
-                    aria-label={item.quantity === 1 ? `Remove ${item.name}` : `One less ${item.name}`}
-                    disabled={saving}
-                    onClick={() => change(api.setQuantity(item.dish_id, item.quantity - 1))}
-                  >
-                    <Icon name="minus" />
-                  </button>
-                  <output aria-label="Quantity">{item.quantity}</output>
-                  <button
-                    aria-label={`One more ${item.name}`}
-                    disabled={saving}
-                    onClick={() => change(api.setQuantity(item.dish_id, item.quantity + 1))}
-                  >
-                    <Icon name="plus" />
-                  </button>
-                </span>
+                <Stepper
+                  name={item.name}
+                  quantity={item.quantity}
+                  disabled={saving}
+                  onChange={(quantity) => void change(api.setQuantity(item.dish_id, quantity))}
+                />
                 <span className="money">{rupees(item.line_total)}</span>
               </li>
             ))}
@@ -161,6 +154,7 @@ function Cart({ cart, busy, onCart, onSay }: CartProps) {
           </button>
         </>
       )}
+      {(cart.items.length > 0 || group.until) && <InviteFriends group={group} onGroup={setGroup} />}
       {error && (
         <p className="error" role="alert">
           {error}

@@ -15,6 +15,13 @@
       "when": 1798392464030,
       "tag": "0001_user_area",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798437488782,
+      "tag": "0002_group_orders",
+      "breakpoints": true
     }
   ]
 }

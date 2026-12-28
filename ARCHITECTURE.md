@@ -7,6 +7,7 @@ flowchart LR
   Web[Web app] -->|REST, live events| API[REST API]
   Web -->|chat| Genie[Genie agent]
   Outside[Claude and other MCP clients] -->|bearer token| MCP[MCP server /mcp]
+  Friend[Friend with a link] -->|adds dishes, nothing else| API
   Genie -->|MCP, with the user's own token| MCP
   Genie --> LLM[gpt-oss-120b on Groq, two smaller models in reserve]
   API --> Services
@@ -26,7 +27,7 @@ flowchart LR
 | `users` | Login, address, diet, allergies, default budget |
 | `tokens` | Session and MCP tokens. Only a hash is stored |
 | `restaurants`, `dishes` | The supplied dataset |
-| `carts`, `cart_items` | One cart per user, from one restaurant, plus limits given for this order only |
+| `carts`, `cart_items` | One cart per user, from one restaurant, plus limits given for this order only, and which friend asked for what |
 | `confirmations` | Ids from `preview_order`: user, cart fingerprint, step, expiry, used or not |
 | `orders`, `order_items`, `order_events` | What was bought, at the price paid, and when each step happened |
 | `chats` | Conversations with Genie |
@@ -67,6 +68,7 @@ Past orders are the memory. `src/server/services/usual.ts` counts what the user 
 | A forged chat history from the browser | History is read from the database. Only the new message is accepted |
 | Two orders from one yes | A row lock on the cart, plus the unique confirmation id |
 | Another user's data | Carts, orders and chats are always looked up by the token's owner |
+| A friend with the link to a group order | The link only adds dishes, and takes back that friend's own. The owner's diet and allergies apply to each one, and only the owner can order |
 
 ## What the live model changed
 
@@ -111,6 +113,15 @@ Whisper makes up words when nobody speaks, and one of them could be a yes. What 
 - **The hint holds no yes.** Whisper gets a line of Hinglish, so that it writes "moongfali" in a way our allergy check can read. On silence it repeated that line word for word. So the line has no word that means yes, and an echo of it is refused.
 - **Only the full model is used.** The faster one gave 0 for "no speech" every time, even for silence.
 
+## Group orders
+
+The owner makes a link in the cart. Friends who open it see the cart and the menu, and add what they want. They need no account. The code is in `src/server/services/group.ts`.
+
+- **The link opens one cart and nothing else.** It is a random secret, stored only as a hash. It ends after two hours, when the owner stops sharing, and when the cart is ordered or emptied. After an order, friends can still see how far it is.
+- **Friends' dishes go through `addToCart` like all others.** So they meet the owner's diet and allergies, and the second yes above ₹2,000 counts the whole cart. When a dish is refused, friends are not told why, because the reason can be the owner's allergy.
+- **Only the owner orders.** A change by a friend makes an older preview invalid, so nobody pays for a dish that came in after they looked.
+- **Names never reach a model.** A stranger can type anything as a name. It is shown on the page, and it is in no tool result.
+
 ## How it is tested
 
 - **Tests** run on a real, temporary Postgres, because the double-order checks mean nothing on a database that handles one request at a time. A scripted model plays a badly behaved AI, to show that the code still stops it.
@@ -129,4 +140,5 @@ Whisper makes up words when nobody speaks, and one of them could be a yes. What 
 - With an outside assistant, the server can require a second confirmation above ₹2,000, but it cannot see whether a person or the assistant gave it.
 - Allergies outside the seven in the dataset can only be matched by dish name. The user is warned about this.
 - Voice is for English and Hinglish. A very short Hinglish yes, such as "haan ji" alone, can be written down wrongly, and Genie then asks again. The free plan allows 100 recordings a day.
+- In a group order every dish has to suit the owner, so friends of a vegetarian cannot add chicken.
 - Tokens for assistants are pasted in by hand. There is no OAuth sign-in yet, so ChatGPT cannot connect with one.

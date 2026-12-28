@@ -107,6 +107,7 @@ export async function placeOrder(ctx: Ctx, user: User, confirmationId: string): 
       ...times,
       placedAt: now,
       nextStatusAt: nextStepAt('PLACED', now, times, ctx.pace),
+      groupHash: draft.cart.groupHash,
     });
     await tx.insert(orderItems).values(
       draft.cart.lines.map(({ dish, quantity }) => ({

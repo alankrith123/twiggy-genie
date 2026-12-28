@@ -2,7 +2,11 @@ import { z } from 'zod';
 import type { GenieMessage } from '../shared/chat';
 import {
   CartView,
+  GroupLink,
+  GroupMenu,
+  GroupView,
   OrderView,
+  OwnGroup,
   ProfileView,
   TokenView,
   UsualOrder,
@@ -25,13 +29,21 @@ export class ApiError extends Error {
 export const GIVE_UP_AFTER_MS = 15_000;
 
 /** Every reply is checked against the schema the server uses, so a mismatch shows up here at once. */
-async function request<T>(method: string, path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  schema: z.ZodType<T>,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
   let response: Response;
+  const content = contentOf(body);
   try {
     response = await fetch(`/api${path}`, {
       method,
       signal: AbortSignal.timeout(GIVE_UP_AFTER_MS),
-      ...contentOf(body),
+      ...content,
+      headers: { ...headers, ...content.headers },
     });
   } catch (error) {
     if ((error as Error).name === 'TimeoutError') {
@@ -51,7 +63,7 @@ async function request<T>(method: string, path: string, schema: z.ZodType<T>, bo
 }
 
 /** A recording goes as it is, anything else as JSON. */
-function contentOf(body: unknown): RequestInit {
+function contentOf(body: unknown): { headers?: Record<string, string>; body?: BodyInit } {
   if (body === undefined) return {};
   if (body instanceof Blob) return { headers: { 'Content-Type': body.type }, body };
   return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
@@ -71,6 +83,9 @@ export const api = {
   setQuantity: (dishId: string, quantity: number) =>
     request('POST', '/cart/items', CartView, { dish_id: dishId, quantity, mode: 'set' }),
   clearCart: () => request('DELETE', '/cart', CartView),
+  group: () => request('GET', '/cart/group', OwnGroup),
+  shareCart: () => request('POST', '/cart/group', GroupLink),
+  stopSharing: () => request('DELETE', '/cart/group', OwnGroup),
   orders: () => request('GET', '/orders', z.array(OrderView)),
   usual: () => request('GET', '/orders/usual', z.array(UsualOrder)),
   cancelOrder: (id: string) => request('POST', `/orders/${id}/cancel`, OrderView),
@@ -82,6 +97,17 @@ export const api = {
   createToken: (label: string) => request('POST', '/tokens', TokenView.extend({ token: z.string() }), { label }),
   deleteToken: (id: string) => request('DELETE', `/tokens/${id}`, Done),
 };
+
+/** What a friend with a link can do. There is no account behind it, so the link goes along every time. */
+export function friendApi(link: string, guest: string) {
+  const headers = { 'X-Group-Link': link, 'X-Group-Guest': guest };
+  return {
+    view: () => request('GET', '/group', GroupView, undefined, headers),
+    menu: () => request('GET', '/group/menu', GroupMenu, undefined, headers),
+    want: (dishId: string, name: string, quantity: number) =>
+      request('PUT', `/group/dishes/${dishId}`, GroupView, { guest, name, quantity }, headers),
+  };
+}
 
 export function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';

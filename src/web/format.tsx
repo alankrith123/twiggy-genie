@@ -19,6 +19,11 @@ export function spiceLabel(level: number): string {
   return SPICE[level] ?? '';
 }
 
+/** "Meera, Ravi (2)". */
+export function namesOf(asked: { name: string; quantity: number }[]): string {
+  return asked.map(({ name, quantity }) => (quantity > 1 ? `${name} (${quantity})` : name)).join(', ');
+}
+
 export function dishList({ items }: { items: { quantity: number; name: string }[] }): string {
   return items.map((item) => `${item.quantity} × ${item.name}`).join(', ');
 }

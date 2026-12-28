@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { TokenView } from '../../shared/schemas';
 import { api, messageOf } from '../api';
-import { Dialog, Icon } from './ui';
+import { Copyable, Dialog } from './ui';
 
 /** Tokens and settings for ordering from another assistant. */
 export function ConnectDialog({ onClose }: { onClose(): void }) {
@@ -92,26 +92,6 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
         </details>
       ))}
     </Dialog>
-  );
-}
-
-function Copyable({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="copyable">
-      <pre>{text}</pre>
-      <button
-        className="icon-button"
-        aria-label={copied ? 'Copied' : 'Copy'}
-        onClick={async () => {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
-      >
-        <Icon name={copied ? 'check' : 'copy'} />
-      </button>
-    </div>
   );
 }
 

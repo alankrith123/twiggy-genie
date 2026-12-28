@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { VegType } from '../../shared/domain';
 
 /** Small shared pieces. */
@@ -50,6 +50,51 @@ export function Icon({ name }: { name: IconName }) {
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d={ICONS[name]} />
     </svg>
+  );
+}
+
+export function Copyable({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="copyable">
+      <pre>{text}</pre>
+      <button
+        className="icon-button"
+        aria-label={copied ? 'Copied' : 'Copy'}
+        onClick={async () => {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        <Icon name={copied ? 'check' : 'copy'} />
+      </button>
+    </div>
+  );
+}
+
+interface StepperProps {
+  name: string;
+  quantity: number;
+  disabled: boolean;
+  onChange(quantity: number): void;
+}
+
+export function Stepper({ name, quantity, disabled, onChange }: StepperProps) {
+  return (
+    <span className="stepper">
+      <button
+        aria-label={quantity > 1 ? `One less ${name}` : `Remove ${name}`}
+        disabled={disabled || quantity === 0}
+        onClick={() => onChange(quantity - 1)}
+      >
+        <Icon name="minus" />
+      </button>
+      <output aria-label="Quantity">{quantity}</output>
+      <button aria-label={`One more ${name}`} disabled={disabled} onClick={() => onChange(quantity + 1)}>
+        <Icon name="plus" />
+      </button>
+    </span>
   );
 }
 

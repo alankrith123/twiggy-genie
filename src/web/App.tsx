@@ -2,12 +2,17 @@ import { useEffect, useState } from 'react';
 import type { ProfileView } from '../shared/schemas';
 import { ApiError, api, messageOf } from './api';
 import { AuthScreen } from './components/AuthScreen';
+import { GroupPage } from './components/GroupPage';
 import { Home } from './components/Home';
 import { Logo } from './components/ui';
 
 type Session = { state: 'loading' } | { state: 'out' } | { state: 'in'; me: ProfileView } | { state: 'failed'; why: string };
 
 export function App() {
+  return location.pathname === '/join' ? <GroupPage link={location.hash.slice(1)} /> : <Site />;
+}
+
+function Site() {
   const [session, setSession] = useState<Session>({ state: 'loading' });
 
   useEffect(() => {

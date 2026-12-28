@@ -6,6 +6,7 @@ import {
   index,
   integer,
   json,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -120,6 +121,9 @@ export const dishes = pgTable(
   ],
 );
 
+/** What friends asked for in a group order, by the secret id of each friend's browser. */
+export type Guests = Record<string, { name: string; quantity: number }>;
+
 /** One cart per user, from one restaurant at a time. */
 export const carts = pgTable('carts', {
   userId: userId().primaryKey(),
@@ -127,6 +131,9 @@ export const carts = pgTable('carts', {
   /** Limits given for this order only ("no peanuts today"). They can only add to the profile. */
   extraAllergens: text('extra_allergens').array().notNull().default([]),
   extraDiet: dietEnum('extra_diet'),
+  /** Set while friends can add dishes with a link. Like every secret, the link is only stored as a hash. */
+  groupHash: text('group_hash').unique(),
+  groupUntil: timestamptz('group_until'),
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 });
 
@@ -139,7 +146,9 @@ export const cartItems = pgTable(
     dishId: text('dish_id')
       .notNull()
       .references(() => dishes.id),
+    /** Of everyone together. `guests` says how many of them friends asked for. */
     quantity: integer('quantity').notNull(),
+    guests: jsonb('guests').notNull().default({}).$type<Guests>(),
     addedAt: timestamptz('added_at').notNull().defaultNow(),
   },
   (t) => [
@@ -186,8 +195,11 @@ export const orders = pgTable(
     placedAt: timestamptz('placed_at').notNull(),
     /** When the simulator moves the order on. Null once it is delivered or cancelled. */
     nextStatusAt: timestamptz('next_status_at'),
+    /** Moves here from the cart, so friends with the link can follow this order, but not see the next cart. */
+    groupHash: text('group_hash'),
   },
   (t) => [
+    index('orders_group').on(t.groupHash).where(sql`${t.groupHash} is not null`),
     index('orders_user_placed').on(t.userId, t.placedAt),
     index('orders_active').on(t.nextStatusAt).where(sql`${t.nextStatusAt} is not null`),
   ],

@@ -61,6 +61,7 @@ export type RuleCode =
   | 'CART_CHANGED'
   | 'SECOND_CONFIRMATION_REQUIRED'
   | 'ORDER_NOT_FOUND'
+  | 'GROUP_NOT_FOUND'
   | 'TOO_LATE_TO_CANCEL';
 
 /** Above this total, one "yes" is not enough. */

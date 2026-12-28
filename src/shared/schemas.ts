@@ -137,6 +137,54 @@ export const UsualOrder = z.object({
 });
 export type UsualOrder = z.infer<typeof UsualOrder>;
 
+// ---------------------------------------------------------------- group orders
+
+const Asked = z.object({ name: z.string(), quantity: z.number().int() });
+
+/** The owner's side: until when the link works, and which friends asked for which dish. */
+export const OwnGroup = z.object({
+  until: z.string().nullable(),
+  asked: z.record(z.string(), z.array(Asked)),
+});
+export type OwnGroup = z.infer<typeof OwnGroup>;
+
+export const GroupLink = z.object({ link: z.string(), until: z.string() });
+export type GroupLink = z.infer<typeof GroupLink>;
+
+/** The friends' side. It says nothing about the owner's address, allergies or budget. */
+export const GroupView = z.object({
+  owner: z.string(),
+  restaurant: OrderView.shape.restaurant.nullable(),
+  /** Null until the owner has ordered. After that, nobody can change anything. */
+  status: z.enum(ORDER_STATUSES).nullable(),
+  items: z.array(
+    CartLine.pick({ dish_id: true, name: true, quantity: true, unit_price: true }).extend({
+      asked: z.array(Asked),
+      mine: z.number().int(),
+    }),
+  ),
+  total: z.number().int(),
+  eta_minutes: z.number().int().nullable(),
+});
+export type GroupView = z.infer<typeof GroupView>;
+
+export const GroupMenu = z.array(
+  DishView.pick({ dish_id: true, name: true, price: true, veg_type: true, spice_level: true, allergens: true }),
+);
+export type GroupMenu = z.infer<typeof GroupMenu>;
+
+/** How many of one dish a friend wants in total. Sending it twice changes nothing. */
+export const GroupDishInput = z.object({
+  guest: z.uuid(),
+  /** The owner and the other friends see it, so it has to look like a name. */
+  name: z
+    .string()
+    .trim()
+    .regex(/^\p{L}[\p{L}\p{M}\p{N} .'’-]{0,23}$/u, 'Please use a short name, up to 24 letters.'),
+  quantity: z.number().int().min(0).max(10),
+});
+export type GroupDishInput = z.infer<typeof GroupDishInput>;
+
 /** Sent over /api/events when something of the user's changes. */
 export const UserEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cart') }),
