@@ -260,6 +260,7 @@ describe('when the model misbehaves, the code still stops it', () => {
     const chat = await talk([
       { text: 'Noted.' },
       { tool: 'search_restaurants', input: { query: 'rice' } },
+      { tool: 'get_menu', input: { restaurant_id: 'R001' } },
       { tool: 'add_to_cart', input: { dish_id: peanut.id } },
       { text: 'That one has peanut.' },
     ]);
@@ -267,8 +268,10 @@ describe('when the model misbehaves, the code still stops it', () => {
     const reply = await chat.say('lemon rice please');
     // The trace shows the input that was really used, not just what the model wrote.
     expect(reply.calls[0].input).toEqual({ query: 'rice', exclude_allergens: ['peanut'], diet: 'veg' });
-    expect(reply.calls[1].output.isError).toBe(true);
-    expect(reply.calls[1].output.content[0].text).toContain('ALLERGEN_CONFLICT');
+    expect(reply.calls[1].input).toEqual({ restaurant_id: 'R001', exclude_allergens: ['peanut'], diet: 'veg' });
+    expect(JSON.stringify(reply.calls[1].output.structuredContent.dishes)).not.toContain(peanut.id);
+    expect(reply.calls[2].output.isError).toBe(true);
+    expect(reply.calls[2].output.content[0].text).toContain('ALLERGEN_CONFLICT');
     expect((await chat.cart()).items).toEqual([]);
   });
 

@@ -81,6 +81,21 @@ describe('search', () => {
     }
   });
 
+  it('says so when it lists only a part of what matches', async () => {
+    for (const city of CITIES) {
+      for (const query of ['', 'spicy biryani', 'gulab jamun', 'sushi']) {
+        const result = await find({ city }, { query });
+        const isCut = dishesIn(result).length < result.match_count;
+        expect(result.note ?? '', `${query} in ${city}`).toMatch(isCut ? /get_menu shows everything/ : /^$/);
+      }
+    }
+    expect((await find({ budget: 5000 })).note).toBeDefined();
+    // Rava Upma comes in three sizes there, and all three are listed.
+    const whole = await find({ budget: 5000 }, { query: `rava upma from ${rawRestaurant.get('R001')!.name}` });
+    expect(whole.match_count).toBe(3);
+    expect(whole.note).toBeUndefined();
+  });
+
   it('uses the profile budget when no price is given', async () => {
     const result = await find({ budget: 150 });
     expect(result.filters.max_price).toBe(150);
@@ -102,6 +117,18 @@ describe('search', () => {
     expect(result.blocked[0]).toMatchObject({ reason: 'contains shellfish (allergy)', examples: ['Prawn Curry'] });
     expect(result.alternatives.length).toBeGreaterThan(0);
     for (const dish of result.alternatives) expect(dish.allergens).not.toContain('shellfish');
+    // Fish before a vegetable dish from the same place, whatever their ratings.
+    expect(result.alternatives[0]).toMatchObject({ name: expect.stringContaining('Fish'), veg_type: 'nonveg' });
+  });
+
+  it.each([
+    [{ cuisine: 'dessert', query: 'dessert' }, 'Desserts'],
+    [{ cuisine: 'desserts', query: 'something sweet' }, 'Desserts'],
+    [{ cuisine: 'dessert', query: 'sweet kulfi' }, 'Desserts "kulfi"'],
+    [{ query: 'sweet desserts' }, '"dessert"'],
+    [{ cuisine: 'Italian', query: 'italian' }, '"italian"'],
+  ])('names what is missing once, for %j', async (input, wanted) => {
+    expect((await find({ city: 'Hyderabad' }, input)).summary).toBe(`Nothing matches. No ${wanted} in Hyderabad.`);
   });
 
   it('names the limit that rules everything out, and by how much the closest misses', async () => {
@@ -173,6 +200,7 @@ describe('sloppy input from models', () => {
     ['numbers as text', { max_price: '200' }, { max_price: 200 }],
     ['camelCase names', { maxPrice: 200, minSpice: 3 }, { max_price: 200, min_spice: 3 }],
     ['cuisine in lower case', { cuisine: 'south indian' }, { cuisine: 'South Indian' }],
+    ['cuisine in the singular', { cuisine: 'dessert' }, { cuisine: 'Desserts' }],
     ['a cuisine we do not have becomes search words', { cuisine: 'Italian' }, { query: 'italian' }],
     ['one allergen instead of a list', { exclude_allergens: 'peanuts' }, { exclude_allergens: ['peanuts'] }],
     ['veg: true', { veg: true }, { diet: 'veg' }],
@@ -182,6 +210,7 @@ describe('sloppy input from models', () => {
       { max_price: 200, max_eta_minutes: 30, exclude_allergens: ['peanut'], diet: 'veg' },
     ],
     ['our own name counts when both are there', { max_price: 200, budget: 500 }, { max_price: 200 }],
+    ['other names for what must not be in it', { q: 'dosa', exclude: 'peanut', jain: true }, { query: 'dosa', exclude_allergens: ['peanut'], diet: 'jain' }],
   ])('%s', (_, input, expected) => {
     const parsed = Object.fromEntries(
       Object.entries(SearchInput.parse(input)).filter(([, value]) => value !== undefined),
@@ -219,6 +248,23 @@ describe('sloppy input from models', () => {
     expect(filters).toEqual({ city: 'Bengaluru', diet: 'non-vegetarian', max_price: 5000, ...expected });
   });
 
+  it('says which fields it did not understand, and passes on nothing of them', () => {
+    const parsed = SearchInput.parse({ query: 'dosa', deliveryTime: 25, id: 'x' });
+    expect(parsed).toEqual({ query: 'dosa', ignored: expect.stringMatching(/ignored: delivery_time, id\. .*max_eta_minutes/) });
+    expect(AddToCartInput.parse({ dish_id: 'D0001' })).not.toHaveProperty('ignored');
+  });
+
+  it.each([
+    ['order 10 paneer biryanis for the office', 'paneer biryani'],
+    ['2x masala dosa', 'masala dosa'],
+    ['3 x masala dosa', 'masala dosa'],
+    ['chicken biryani for two', 'chicken biryani'],
+    ['chinese food, I am allergic to soy', 'chinese'],
+    ['Spice House 7', 'spice house 7'],
+  ])('finds the dish in "%s"', async (query, words) => {
+    expect((await find({ budget: 5000 }, { query })).filters.words).toBe(words);
+  });
+
   it('reads diet, spice and negations inside the query', async () => {
     const result = await find({ budget: 5000 }, { query: 'spicy veg biriyani without tree nuts', limit: 10 });
     expect(result.filters).toMatchObject({ diet: 'vegetarian', min_spice: 3, words: 'biryani', avoiding: ['tree nut'] });
@@ -250,12 +296,38 @@ describe('menu', () => {
     for (const { reason } of menu.blocked_dishes) expect(reason).toMatch(/peanut|non-vegetarian|egg/);
   });
 
+  it('leaves out what the user rules out in this chat as well', async () => {
+    const user = await world.user();
+    const menu = await getMenu(
+      world.ctx,
+      user,
+      MenuInput.parse({ restaurant_id: 'R001', exclude_allergens: ['peanut', 'sesame'], diet: 'veg' }),
+    );
+    expect(menu.dishes.length + menu.blocked_dishes.length).toBe(25);
+    for (const dish of menu.dishes) {
+      expect(dish.veg_type).toBe('veg');
+      expect(dish.allergens).not.toContain('peanut');
+    }
+    expect(menu.blocked_dishes.map((dish) => dish.reason).join()).toContain('contains peanut (allergy)');
+    expect(menu.note).toContain('Dish data does not cover sesame.');
+  });
+
   it('can be narrowed, which is what a swap needs', async () => {
     const user = await world.user();
     const menu = await getMenu(world.ctx, user, MenuInput.parse({ restaurant_id: 'r001', max_spice: 1 }));
     expect(menu.dishes.length).toBeGreaterThan(0);
     for (const dish of menu.dishes) expect(dish.spice_level).toBeLessThanOrEqual(1);
     expect(menu.note).toMatch(/^Showing \d+ of 25 dishes\.$/);
+  });
+
+  it('says how to see the whole menu when nothing on it fits', async () => {
+    const menu = await getMenu(
+      world.ctx,
+      await world.user(),
+      MenuInput.parse({ restaurant_id: 'R001', query: 'sushi' }),
+    );
+    expect(menu).toMatchObject({ dishes: [], blocked_dishes: [] });
+    expect(menu.note).toBe('Nothing on this menu fits. Leave out query, price and spice to see all 25 dishes.');
   });
 
   it('says so when the restaurant is closed or in another city', async () => {

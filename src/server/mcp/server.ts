@@ -50,7 +50,7 @@ export function buildMcpServer(ctx: Ctx, user: User, usual: UsualOrder[]): McpSe
       outputSchema: SearchResult,
       annotations: reads,
     },
-    (input) => respond(() => search(ctx, user, input)),
+    (input) => respond(() => search(ctx, user, input), input.ignored),
   );
 
   server.registerTool(
@@ -64,7 +64,7 @@ export function buildMcpServer(ctx: Ctx, user: User, usual: UsualOrder[]): McpSe
       outputSchema: MenuView,
       annotations: reads,
     },
-    (input) => respond(() => getMenu(ctx, user, input)),
+    (input) => respond(() => getMenu(ctx, user, input), input.ignored),
   );
 
   server.registerTool(
@@ -79,7 +79,7 @@ export function buildMcpServer(ctx: Ctx, user: User, usual: UsualOrder[]): McpSe
       outputSchema: CartView,
       annotations: changes,
     },
-    (input) => respond(() => addToCart(ctx, user, input)),
+    (input) => respond(() => addToCart(ctx, user, input), input.ignored),
   );
 
   server.registerTool(
@@ -105,7 +105,7 @@ export function buildMcpServer(ctx: Ctx, user: User, usual: UsualOrder[]): McpSe
       outputSchema: PreviewView,
       annotations: changes,
     },
-    (input) => respond(() => previewOrder(ctx, user, input)),
+    (input) => respond(() => previewOrder(ctx, user, input), input.ignored),
   );
 
   server.registerTool(
@@ -121,7 +121,7 @@ export function buildMcpServer(ctx: Ctx, user: User, usual: UsualOrder[]): McpSe
       outputSchema: OrderView,
       annotations: commits,
     },
-    (input) => respond(() => placeOrder(ctx, user, input.confirmation_id)),
+    (input) => respond(() => placeOrder(ctx, user, input.confirmation_id), input.ignored),
   );
 
   server.registerTool(
@@ -133,7 +133,7 @@ export function buildMcpServer(ctx: Ctx, user: User, usual: UsualOrder[]): McpSe
       outputSchema: OrderView,
       annotations: reads,
     },
-    (input) => respond(() => trackOrder(ctx, user, input.order_id)),
+    (input) => respond(() => trackOrder(ctx, user, input.order_id), input.ignored),
   );
 
   server.registerTool(
@@ -145,7 +145,7 @@ export function buildMcpServer(ctx: Ctx, user: User, usual: UsualOrder[]): McpSe
       outputSchema: OrderView,
       annotations: commits,
     },
-    (input) => respond(() => cancelOrder(ctx, user, input.order_id)),
+    (input) => respond(() => cancelOrder(ctx, user, input.order_id), input.ignored),
   );
 
   return server;
@@ -186,20 +186,21 @@ function describeUsual(usual: UsualOrder[]): string[] {
  * Success carries typed data, and the same data as text for clients that only read text. A refusal is
  * text only, because some clients check structured content against the success schema even on errors.
  */
-async function respond<T extends Record<string, unknown>>(action: () => Promise<T>) {
+async function respond<T extends Record<string, unknown>>(action: () => Promise<T>, note?: string) {
+  const say = (body: Record<string, unknown>) =>
+    [JSON.stringify(body), ...(note ? [note] : [])].map((text) => ({ type: 'text' as const, text }));
   try {
     const result = await action();
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result) }], structuredContent: result };
+    return { content: say(result), structuredContent: result };
   } catch (error) {
     if (error instanceof RuleError) {
-      return refusal({ error: error.code, message: error.message, ...error.details });
+      return { isError: true, content: say({ error: error.code, message: error.message, ...error.details }) };
     }
     console.error(error);
-    return refusal({ error: 'SERVER_ERROR', message: 'Something went wrong on our side. Try again.' });
+    return {
+      isError: true,
+      content: say({ error: 'SERVER_ERROR', message: 'Something went wrong on our side. Try again.' }),
+    };
   }
-}
-
-function refusal(body: Record<string, unknown>) {
-  return { isError: true, content: [{ type: 'text' as const, text: JSON.stringify(body) }] };
 }
 

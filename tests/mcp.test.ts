@@ -35,6 +35,7 @@ describe.each<ClientKind>(['current SDK', 'current SDK, newest protocol', 'old S
       expect(tool.inputSchema.type).toBe('object');
       expect(tool.outputSchema.type).toBe('object');
       expect(Object.keys(tool.outputSchema.properties).length).toBeGreaterThan(3);
+      if (tool.name !== 'view_cart') expect(tool.inputSchema.additionalProperties, tool.name).toBe(false);
     }
     const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
     expect(byName.add_to_cart.inputSchema.required).toEqual(['dish_id']);
@@ -72,6 +73,12 @@ describe.each<ClientKind>(['current SDK', 'current SDK, newest protocol', 'old S
     const refused = await mcp.call('add_to_cart', { dish_id: peanut.id });
     expect(refused).toMatchObject({ isError: true, structured: undefined });
     expect(refused.data.error).toBe('ALLERGEN_CONFLICT');
+
+    // A field that does nothing must not look as if it did something, in a refusal or a result.
+    for (const args of [{ dish_id: peanut.id, sauce: 'extra' }, { dish_id: 'D0001', sauce: 'extra' }]) {
+      expect((await mcp.call('add_to_cart', args)).notes).toEqual([expect.stringContaining('ignored: sauce.')]);
+    }
+    expect((await mcp.call('add_to_cart', { dish_id: 'D0001' })).notes).toEqual([]);
 
     const incomplete = await mcp.call('add_to_cart', {});
     expect(incomplete.isError).toBe(true);

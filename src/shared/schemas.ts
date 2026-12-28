@@ -11,6 +11,7 @@ import {
   parseAllergens,
   parseCity,
   parseDiet,
+  singularise,
   words,
 } from './domain';
 
@@ -48,6 +49,7 @@ export type RestaurantView = z.infer<typeof RestaurantView>;
 
 export const SearchResult = z.object({
   summary: z.string().describe('What was found, or why nothing was'),
+  note: z.string().optional(),
   filters: z.record(z.string(), z.unknown()).describe('Everything applied, including the profile'),
   match_count: z.number().int(),
   restaurants: z.array(
@@ -146,14 +148,16 @@ export type UserEvent = z.infer<typeof UserEvent>;
 
 /**
  * Models and other people's clients are loose with input: null for "not given", "300" for 300,
- * restaurantId for restaurant_id. Tidy that here, so a harmless slip does not fail an order.
+ * restaurantId for restaurant_id. Tidy that here, so a harmless slip does not fail an order. A field we
+ * still do not know is left out, and `ignored` says so: otherwise it looks as if it had worked.
  * The published JSON Schema stays strict.
  */
 function lenient<T extends z.ZodRawShape>(
   shape: T,
   tidy: (input: Record<string, unknown>) => void = () => {},
 ) {
-  return z.preprocess((raw) => {
+  const isKnown = ([name]: [string, unknown]) => Object.hasOwn(shape, name);
+  const tidied = z.preprocess((raw) => {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw ?? {};
     const input: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(raw)) {
@@ -163,26 +167,39 @@ function lenient<T extends z.ZodRawShape>(
     }
     tidy(input);
     return input;
-  }, z.object(shape));
+  }, z.looseObject(shape).meta({ additionalProperties: false }));
+
+  return tidied.transform((input) => {
+    const given = Object.entries(input);
+    const fields = Object.fromEntries(given.filter(isKnown)) as z.output<z.ZodObject<T>>;
+    const unknown = given.filter((field) => !isKnown(field)).map(([name]) => name);
+    if (unknown.length === 0) return fields as typeof fields & { ignored?: string };
+    const ignored = `Not known here, so ignored: ${unknown.join(', ')}. The fields are ${Object.keys(shape).join(', ')}.`;
+    return { ...fields, ignored };
+  });
 }
 
 function rename(input: Record<string, unknown>, from: string | string[], to: string) {
   for (const name of [from].flat()) {
     if (input[to] === undefined && input[name] !== undefined) input[to] = input[name];
+    delete input[name];
   }
 }
 
-/**
- * Other names for our limits, as people's own clients send them. Zod drops a name it does not know, so
- * without this "allergens" in a search would do nothing, and nobody would hear about it.
- */
+/** Other names for our limits, as people's own clients send them. */
 const PRICE_NAMES = ['budget', 'max_budget', 'price_max'];
 const TIME_NAMES = ['max_eta', 'max_eta_min', 'max_delivery_minutes', 'max_delivery_time', 'max_minutes'];
-const ALLERGEN_NAMES = ['allergens', 'allergies', 'avoid_allergens'];
+const ALLERGEN_NAMES = ['allergens', 'allergies', 'allergy', 'avoid_allergens', 'avoid', 'exclude'];
+const VEG_NAMES = ['veg', 'veg_only', 'is_veg', 'vegetarian'];
+const JAIN_NAMES = ['jain', 'jain_only', 'is_jain', 'jain_friendly'];
 
 function tidyLimits(input: Record<string, unknown>) {
   rename(input, ALLERGEN_NAMES, 'exclude_allergens');
   if (typeof input.exclude_allergens === 'string') input.exclude_allergens = [input.exclude_allergens];
+  for (const [names, diet] of [[JAIN_NAMES, 'jain'], [VEG_NAMES, 'veg']] as const) {
+    if (names.some((name) => input[name] === true)) input.diet ??= diet;
+    for (const name of names) delete input[name];
+  }
   if (typeof input.diet === 'string') input.diet = parseDiet(input.diet) ?? input.diet;
 }
 
@@ -237,12 +254,12 @@ export const SearchInput = lenient(
   },
   (input) => {
     tidyLimits(input);
+    rename(input, ['q', 'search'], 'query');
     rename(input, [...PRICE_NAMES, 'max_total'], 'max_price');
     rename(input, TIME_NAMES, 'max_eta_minutes');
-    if ([input.veg, input.veg_only, input.is_veg, input.vegetarian].includes(true)) input.diet ??= 'veg';
     if (typeof input.cuisine === 'string') {
       const asked = words(input.cuisine);
-      const known = CUISINES.find((name) => words(name) === asked);
+      const known = CUISINES.find((name) => singularise(words(name)) === singularise(asked));
       // "Italian" is not on the list, but "no Italian here" beats a validation error.
       if (!known) input.query = [input.query, asked].filter(Boolean).join(' ');
       input.cuisine = known;
@@ -252,8 +269,9 @@ export const SearchInput = lenient(
 export type SearchInput = z.infer<typeof SearchInput>;
 
 export const MenuInput = lenient(
-  { restaurant_id: z.string().trim().describe('From search_restaurants, e.g. R001'), ...dishFilters },
+  { restaurant_id: z.string().trim().describe('From search_restaurants, e.g. R001'), ...dishFilters, ...limits },
   (input) => {
+    tidyLimits(input);
     rename(input, 'id', 'restaurant_id');
     rename(input, PRICE_NAMES, 'max_price');
   },
@@ -285,7 +303,7 @@ export const AddToCartInput = lenient(
   (input) => {
     tidyLimits(input);
     rename(input, ['id', 'item_id'], 'dish_id');
-    rename(input, 'qty', 'quantity');
+    rename(input, ['qty', 'count'], 'quantity');
   },
 );
 export type AddToCartInput = z.infer<typeof AddToCartInput>;

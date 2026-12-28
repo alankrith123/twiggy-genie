@@ -124,6 +124,12 @@ export async function search(ctx: Ctx, user: User, input: SearchInput): Promise<
   }
 
   const groups = groupByRestaurant(left.sort(ordering(input.sort)));
+  const listed = groups.slice(0, input.limit ?? 5).map(({ restaurant, found }) => ({
+    ...toRestaurantView(restaurant, user),
+    match_count: found.length,
+    dishes: varied(found).slice(0, DISHES_PER_RESTAURANT).map(toDishView),
+  }));
+  const isCut = listed.reduce((sum, place) => sum + place.dishes.length, 0) < left.length;
   const soldHere = candidates.filter(fitsWords);
   const lookalikes = soldHere.length === 0 && !named ? similarNames(query.terms, local) : [];
   const aboutSomething = query.terms.length > 0 || input.cuisine !== undefined || named !== undefined;
@@ -133,6 +139,7 @@ export async function search(ctx: Ctx, user: User, input: SearchInput): Promise<
       ? `Nothing matches. ${whyNone}`
       : `${left.length} ${left.length === 1 ? 'dish matches' : 'dishes match'} at ` +
         `${groups.length} ${groups.length === 1 ? 'restaurant' : 'restaurants'}.`,
+    ...(isCut && { note: 'Only the first few are listed. get_menu shows everything one restaurant has.' }),
     filters: dropEmpty({
       city: user.city,
       diet: DIET_LABELS[limits.diet],
@@ -148,11 +155,7 @@ export async function search(ctx: Ctx, user: User, input: SearchInput): Promise<
       note: untrackedWarnings(limits)[0],
     }),
     match_count: left.length,
-    restaurants: groups.slice(0, input.limit ?? 5).map(({ restaurant, found }) => ({
-      ...toRestaurantView(restaurant, user),
-      match_count: found.length,
-      dishes: varied(found).slice(0, DISHES_PER_RESTAURANT).map(toDishView),
-    })),
+    restaurants: listed,
     blocked: aboutSomething ? groupConflicts(soldHere, limits).slice(0, 4) : [],
     // When a restaurant name was nearly right, the useful answer is "which one?", not other dishes.
     alternatives: whyNone && lookalikes.length === 0 ? closest() : [],
@@ -163,6 +166,9 @@ export async function search(ctx: Ctx, user: User, input: SearchInput): Promise<
   function closest(): SearchResult['alternatives'] {
     const cuisines = new Set(soldHere.map((c) => c.restaurant.cuisine));
     if (input.cuisine) cuisines.add(input.cuisine);
+    // Fish comes closer to a prawn curry than a vegetable dish does.
+    const kinds = new Set(soldHere.map((c) => c.dish.vegType));
+    const otherKind = (c: Candidate) => (kinds.has(c.dish.vegType) ? 0 : 1);
 
     const scored = candidates
       .filter((c) => isSafe(c) && c.restaurant.isOpen && !hasUnwanted(c, query))
@@ -198,7 +204,7 @@ export async function search(ctx: Ctx, user: User, input: SearchInput): Promise<
         }
         return { ...c, differs, distance };
       })
-      .sort((a, b) => a.distance - b.distance || ordering()(a, b));
+      .sort((a, b) => a.distance - b.distance || otherKind(a) - otherKind(b) || ordering()(a, b));
 
     const names = new Set<string>();
     const picked = [];
@@ -229,8 +235,11 @@ export async function getMenu(ctx: Ctx, user: User, input: MenuInput): Promise<M
     );
   }
   const menu = await ctx.db.select().from(dishes).where(eq(dishes.restaurantId, id)).orderBy(dishes.id);
-  const limits = limitsFor(user);
   const query = readQuery(input.query ?? '', []);
+  const limits = limitsFor(user, {
+    diet: input.diet ?? query.diet,
+    allergens: [...parseAllergens(input.exclude_allergens ?? []), ...query.avoid],
+  });
 
   const shown = menu
     .map((dish) => toCandidate(dish, restaurant, user))
@@ -248,7 +257,12 @@ export async function getMenu(ctx: Ctx, user: User, input: MenuInput): Promise<M
     restaurant.city === user.city
       ? ''
       : `${restaurant.name} is in ${restaurant.city} and does not deliver to ${user.city}.`,
-    shown.length < menu.length ? `Showing ${shown.length} of ${menu.length} dishes.` : '',
+    shown.length === 0
+      ? `Nothing on this menu fits. Leave out query, price and spice to see all ${menu.length} dishes.`
+      : shown.length < menu.length
+        ? `Showing ${shown.length} of ${menu.length} dishes.`
+        : '',
+    ...untrackedWarnings(limits),
   ].filter(Boolean);
 
   return {
@@ -316,7 +330,7 @@ const FILLER = new Set(
     'a an the some something anything any food foods dish item meal lunch dinner breakfast brunch snack please ' +
     'order get want need give me i my us we for with without no and or of in from to at on eat nice good great ' +
     'tasty best light fresh delicious yummy recommend recommended popular top cheap quick fast show find all ' +
-    'restaurant place near nearby ' +
+    'restaurant place near nearby am is are have x two three four five six person people couple family office ' +
     'kuch khana khane chahiye chaiye halka halki halke accha acha achha badhiya aur ya ka ki ke ko se mein hai ho ' +
     'mujhe hume bhai do de dedo mangwa mangao kar karo wala wali andar'
   ).split(' '),
@@ -344,7 +358,9 @@ function readQuery(raw: string, known: Restaurant[]): Query {
     else if (term === 'jain') query.diet = 'jain';
     else if (term === 'spicy') query.minSpice = 3;
     else if (term === 'mild') query.maxSpice = 1;
-    else if (!FILLER.has(term)) query.terms.push(term);
+    // "order 10 paneer biryani" is about paneer biryani. In "Spice House 7" the number is part of the name.
+    else if (query.terms.length === 0 && /^\d+x?$/.test(term)) continue;
+    else if (!FILLER.has(term) && !query.terms.includes(term)) query.terms.push(term);
   }
   return query;
 }
@@ -355,14 +371,14 @@ function fitsQuery(c: Candidate, query: Query): boolean {
 
 function hasUnwanted({ dish }: Candidate, { unwanted }: Query): boolean {
   if (unwanted.length === 0) return false;
-  const name = words(dish.name).split(' ').map(singularise);
+  const name = singularWords(dish.name);
   return unwanted.some((word) => name.includes(word));
 }
 
 /** How much of the query a dish covers, 0 to 1. Restaurant names do not count: "Biryani House" may sell none. */
 function shareOfTerms({ dish, restaurant }: Candidate, terms: string[]): number {
   if (terms.length === 0) return 1;
-  const have = new Set(words(`${dish.name} ${restaurant.cuisine}`).split(' ').map(singularise));
+  const have = new Set(singularWords(`${dish.name} ${restaurant.cuisine}`));
   return terms.filter((term) => have.has(term)).length / terms.length;
 }
 
@@ -381,8 +397,14 @@ function similarNames(terms: string[], local: Restaurant[]): Restaurant[] {
     .map((entry) => entry.r);
 }
 
-function describeWanted(terms: string[], cuisine?: string, named?: Restaurant): string {
-  const what = [cuisine, terms.length > 0 ? `"${terms.join(' ')}"` : ''].filter(Boolean).join(' ');
+function singularWords(text: string): string[] {
+  return words(text).split(' ').map(singularise);
+}
+
+function describeWanted(terms: string[], cuisine = '', named?: Restaurant): string {
+  // Just Desserts, not: Desserts "dessert".
+  const more = terms.filter((term) => !singularWords(cuisine).includes(term));
+  const what = [cuisine, more.length > 0 ? `"${more.join(' ')}"` : ''].filter(Boolean).join(' ');
   return `${what || 'food'}${named ? ` at ${named.name}` : ''}`;
 }
 

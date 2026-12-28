@@ -7,6 +7,8 @@ export interface ToolReply {
   /** The typed result, or the refusal read from the text. */
   data: any;
   text: string;
+  /** What the server says about the call itself, after the result. */
+  notes: string[];
   structured: unknown;
 }
 
@@ -40,10 +42,11 @@ export async function connectMcp(url: string, token: string, kind: ClientKind = 
     instructions: () => client.getInstructions(),
     async call(name, args = {}) {
       const result: any = await client.callTool({ name, arguments: args } as never);
-      const text = result.content.map((part: any) => part.text ?? '').join('');
+      const [text = '', ...notes] = result.content.map((part: any) => part.text ?? '');
       return {
         isError: result.isError === true,
         text,
+        notes,
         structured: result.structuredContent,
         data: result.structuredContent ?? tryJson(text),
       };

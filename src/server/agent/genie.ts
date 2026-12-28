@@ -174,7 +174,7 @@ function rememberLimits(said: string[], budget: number, goHigher: boolean) {
     const isLimit = limit != null && !goHigher && (Number(limit) !== budget || namedBudget);
     return isLimit ? { ...input, max_total: limit } : input;
   };
-  return { search_restaurants: apply, add_to_cart: apply, preview_order: applyToTotal };
+  return { search_restaurants: apply, get_menu: apply, add_to_cart: apply, preview_order: applyToTotal };
 }
 
 function tokensOf(usage: LanguageModelUsage) {
