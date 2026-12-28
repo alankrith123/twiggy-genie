@@ -15,6 +15,7 @@ import { allergensToAvoid, statedDiet } from '../../shared/avoid';
 import { BUSY, readToolOutput, textOf, type GenieMessage } from '../../shared/chat';
 import { askedToGoHigher, asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
 import { CartView } from '../../shared/schemas';
+import { checked } from './check';
 import { BusyError, type ModelFactory } from './model';
 import { GENIE_PROMPT, aboutUser, describeContext } from './prompt';
 import { forModel } from './tools';
@@ -67,10 +68,13 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
     });
 
     let waited = 0;
-    let steps = 0;
+    let requests = 0;
     const answeredBy = new Set<string>();
     const result = streamText({
-      model: turn.models((ms) => (waited += ms)),
+      model: checked(
+        turn.models((ms) => (waited += ms)),
+        () => (requests += 1),
+      ),
       instructions: GENIE_PROMPT,
       messages: [
         ...pruneMessages({
@@ -102,10 +106,7 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
       },
       stopWhen: isStepCount(MAX_STEPS),
       // The last step has to be words, so that a turn never ends in silence.
-      prepareStep: ({ stepNumber }) => {
-        steps = stepNumber + 1;
-        return stepNumber === MAX_STEPS - 1 ? { toolChoice: 'none' as const } : undefined;
-      },
+      prepareStep: ({ stepNumber }) => (stepNumber === MAX_STEPS - 1 ? { toolChoice: 'none' } : undefined),
       temperature: 0.2,
       maxOutputTokens: 1500,
       maxRetries: 2,
@@ -131,7 +132,7 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
           model: [...answeredBy].join(' + '),
           ms: Date.now() - started,
           waited_ms: Math.round(waited),
-          steps,
+          steps: requests,
           ...tokensOf(part.totalUsage),
         };
       },

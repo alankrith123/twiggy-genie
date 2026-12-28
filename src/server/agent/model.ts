@@ -16,7 +16,7 @@ export interface ModelSettings {
 }
 
 /** Makes the model for one reply. `onWait` hears about time spent waiting for a rate limit. */
-export type ModelFactory = (onWait: (ms: number) => void) => LanguageModel;
+export type ModelFactory = (onWait: (ms: number) => void) => Exclude<LanguageModel, string>;
 
 /** On Groq, each model has limits of its own, so these add to what one free key can do. */
 const GROQ_RESERVE_MODELS = ['openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];

@@ -92,7 +92,8 @@ it('waits out a rate limit and retries a tool call that does not parse', async (
   const { words, metadata } = await groq.say('hi');
   expect(words).toBe('Hello there.');
   expect(metadata.waited_ms).toBeGreaterThanOrEqual(1000);
-  expect(metadata.model).toBe('openai/gpt-oss-120b');
+  // The refused request does not count, the broken one does.
+  expect(metadata).toMatchObject({ model: 'openai/gpt-oss-120b', steps: 2 });
   expect(groq.requests).toHaveLength(3);
   expect(groq.requests[0]).toMatchObject({
     model: 'openai/gpt-oss-120b',

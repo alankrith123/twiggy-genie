@@ -103,6 +103,13 @@ describe('the conversation', () => {
     expect((await chat.say('hello')).words).toBe('Better now.');
   });
 
+  it('says that something went wrong when the model says nothing at all', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const chat = await talk([{ text: '' }, { text: '' }]);
+    expect((await chat.say('hello')).raw).toContain('Please send that again.');
+    log.mockRestore();
+  });
+
   it('lets the user say yes again when the reply to it failed', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const chat = await talk([...ORDER_DOSA, { fails: new Error('gone') }, placeApproved, { text: 'Ordered!' }]);

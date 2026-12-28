@@ -9,6 +9,7 @@ export interface TurnMetadata {
   ms?: number;
   /** Part of `ms` that was spent waiting for the provider's rate limit. */
   waited_ms?: number;
+  /** How often the model was asked, repeats included. */
   steps?: number;
   input_tokens?: number;
   cached_tokens?: number;
