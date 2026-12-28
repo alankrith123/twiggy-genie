@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { GenieMessage } from '../../shared/chat';
 import { pendingConfirmation } from '../../shared/consent';
 import type { ProfileView, UsualOrder } from '../../shared/schemas';
@@ -29,8 +29,9 @@ export function Chat({ me, shop, messages, busy, error, reading, onStopReading, 
   // The same rule the server applies, so the button is only there when a yes would count.
   const pending = busy ? undefined : pendingConfirmation(messages);
 
-  // Follow the conversation, unless the user has scrolled up to read something.
-  useEffect(() => {
+  // Follow the conversation, unless the user has scrolled up to read something. This has to happen before the
+  // browser paints: Safari can report a scroll right after that, and new words would then look like scrolling up.
+  useLayoutEffect(() => {
     if (atEnd.current) list.current?.scrollTo({ top: list.current.scrollHeight });
   });
 
