@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dietAllowsRaw, rawDishes, rawRestaurant, rawRestaurants } from '../evals/dataset';
 import { CITIES, CUISINES, DIETS, type City, type Diet } from '../src/shared/domain';
-import { AddToCartInput, MenuInput, PreviewInput, SearchInput, SearchResult } from '../src/shared/schemas';
+import {
+  AddToCartInput,
+  CancelOrderInput,
+  MenuInput,
+  PreviewInput,
+  SearchInput,
+  SearchResult,
+  TrackOrderInput,
+} from '../src/shared/schemas';
 import { getMenu, search } from '../src/server/services/catalog';
 import { createWorld, refusal, type World } from './helpers/world';
 
@@ -179,6 +187,11 @@ describe('sloppy input from models', () => {
       Object.entries(SearchInput.parse(input)).filter(([, value]) => value !== undefined),
     );
     expect(parsed).toEqual(expected);
+  });
+
+  it('reads an order number with the special hyphen that models write', () => {
+    expect(TrackOrderInput.parse({ id: 'ORD\u20117K2M' })).toEqual({ order_id: 'ORD-7K2M' });
+    expect(CancelOrderInput.parse({ order_id: 'ORD\u20137K2M' })).toEqual({ order_id: 'ORD-7K2M' });
   });
 
   it('keeps a limit that came under another name in the cart and the preview too', () => {

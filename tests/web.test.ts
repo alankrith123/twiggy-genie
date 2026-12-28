@@ -185,8 +185,9 @@ describe('text from Genie', () => {
     );
   });
 
-  it('puts normal spaces where the model writes narrow ones', () => {
+  it('puts normal spaces and hyphens where the model writes special ones', () => {
     expect(html('Total\u202f₹272, in 20\u202fmin')).toBe('<p>Total ₹272, in 20 min</p>');
+    expect(html('Order ORD\u2011RBQGQ6U4')).toBe('<p>Order ORD-RBQGQ6U4</p>');
   });
 
   it('never turns text into markup', () => {

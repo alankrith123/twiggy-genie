@@ -219,6 +219,12 @@ const dishFilters = {
   max_spice: spice().describe('1 for "mild". For "less spicy", one below the current dish'),
 };
 
+/** Models write "ORD-7K2M" with a special hyphen, and pass it on like that. */
+function tidyOrderId(input: Record<string, unknown>) {
+  rename(input, 'id', 'order_id');
+  if (typeof input.order_id === 'string') input.order_id = input.order_id.replace(/[\u2010-\u2015]/g, '-');
+}
+
 export const SearchInput = lenient(
   {
     ...dishFilters,
@@ -313,13 +319,13 @@ export type PlaceOrderInput = z.infer<typeof PlaceOrderInput>;
 
 export const TrackOrderInput = lenient(
   { order_id: z.string().trim().optional().describe("Leave out for the user's latest order") },
-  (input) => rename(input, 'id', 'order_id'),
+  tidyOrderId,
 );
 export type TrackOrderInput = z.infer<typeof TrackOrderInput>;
 
 export const CancelOrderInput = lenient(
   { order_id: z.string().trim().describe('From place_order or track_order') },
-  (input) => rename(input, 'id', 'order_id'),
+  tidyOrderId,
 );
 export type CancelOrderInput = z.infer<typeof CancelOrderInput>;
 

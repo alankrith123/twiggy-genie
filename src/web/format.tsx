@@ -33,16 +33,20 @@ export function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
-/** The model writes these in "total ₹272" and "20 min". On screen the words look stuck together. */
-const NARROW_SPACES = /[\u2009\u200a\u202f]/g;
+/**
+ * The model writes narrow spaces in "total ₹272", where the words then look stuck together, and a special
+ * hyphen in "ORD-7K2M", which nobody can search for after copying it.
+ */
+export function plainMarks(text: string): string {
+  return text.replace(/[\u2009\u200a\u202f]/g, ' ').replace(/[\u2010\u2011]/g, '-');
+}
 
 /**
  * Paragraphs, bullet lists and **bold**, which is all Genie writes. Everything stays text inside React
  * elements, so nothing in a reply or a restaurant name can become markup.
  */
 export function RichText({ text }: { text: string }) {
-  return text
-    .replace(NARROW_SPACES, ' ')
+  return plainMarks(text)
     .trim()
     .split(/\n{2,}/)
     .map((block, index) => <Fragment key={index}>{renderBlock(block)}</Fragment>);
