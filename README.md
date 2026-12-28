@@ -110,7 +110,7 @@ What went wrong:
 - **Three times Genie made up dishes and prices.** Someone allergic to shellfish asked for prawn curry. Genie said no without searching, and then offered dishes that are not on sale there.
 - **Three replies were empty.** The model stopped after thinking. One of these cost an order: the user had said yes, and nothing happened.
 
-Both are being fixed now, and the same tasks will run again after that.
+Both are fixed now. Each step of the model is read before it is shown. If it is empty, or names a price that is in nothing the model was given, it is thrown away and the model tries once more. The same tasks will run again when there are free calls.
 
 ### How it works
 
