@@ -8,7 +8,7 @@ Food ordering for a delivery app in six Indian cities. Use it from any MCP assis
 - **MCP server:** https://twiggy-genie-alankrith.vercel.app/mcp
 - **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
-The live app runs on Vercel, set up by `vercel.json`. `render.yaml` describes the same app as one long-running service on Render.
+The live app runs on Vercel, set up by `vercel.json`. On a free plan it wakes up fast: after 16 quiet minutes it answered in 0.8 seconds. Render's free plan needs about a minute for that, too long for a visitor or an automatic test. What Vercel costs in return is in [ARCHITECTURE.md](ARCHITECTURE.md#on-vercel). `render.yaml` describes the same app as one long-running service on Render.
 
 The chat uses a free model plan. An order takes about six model calls, and each model gets 100 a day. When the main model has none left, two smaller ones take over, so there is room for about 50 orders a day. After that Genie says how long to wait, and everything else keeps working.
 
@@ -88,6 +88,9 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 | Hinglish | Partly: Genie answers in it, and "haan, kar do" counts as a yes |
 | Memory of past orders: "my usual" works in the chat, on the start page and in any assistant | Done |
 | Voice: say your order or your yes, and Genie reads the answer aloud | Done. Tested in English and Hinglish, with speech made on a computer |
+| Memory of past orders: "my usual" works in the chat, on the start page and in any assistant | Done |
+| Voice: say your order or your yes, and Genie reads the answer aloud | Done. Tested in English and Hinglish, with speech made on a computer |
+| Suggestions by time of day, on the first screen | Done |
 | Group orders, suggestions by weather | Not built |
 
 ## Eval results
