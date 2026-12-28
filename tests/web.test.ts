@@ -185,6 +185,12 @@ describe('text from Genie', () => {
     );
   });
 
+  it('is bold from the first word, while the rest is still on its way', () => {
+    expect(html('Try the **')).not.toContain('*');
+    expect(html('Try the **Paneer')).toBe('<p>Try the <b>Paneer</b></p>');
+    expect(html('Try the **Paneer Biryani** or')).toBe('<p>Try the <b>Paneer Biryani</b> or</p>');
+  });
+
   it('puts normal spaces and hyphens where the model writes special ones', () => {
     expect(html('Total\u202f₹272, in 20\u202fmin')).toBe('<p>Total ₹272, in 20 min</p>');
     expect(html('Order ORD\u2011RBQGQ6U4')).toBe('<p>Order ORD-RBQGQ6U4</p>');

@@ -91,6 +91,33 @@ describe('the conversation', () => {
     expect(await chat.messages()).toHaveLength(2);
   });
 
+  it('shows the words as they come, and never takes long over it', async () => {
+    const short = 'I found three dosas near you, all of them vegetarian, and the first one is also the cheapest of them.'.split(/(?= )/);
+    const long = Array.from({ length: 300 }, (_, index) => ` ${index}`);
+    const chat = await talk([{ text: short }, { text: long }]);
+    /** The pieces as the page gets them, and the time from the first to the last. */
+    const listen = async () => {
+      const response = await post(chat.token, { chat_id: chat.chatId, text: 'hello' });
+      const times: number[] = [];
+      let raw = '';
+      for await (const text of response.body!.pipeThrough(new TextDecoderStream())) {
+        if (text.includes('"text-delta"')) times.push(performance.now());
+        raw += text;
+      }
+      const pieces = [...raw.matchAll(/"type":"text-delta".*?"delta":"([^"]*)"/g)].map((match) => match[1]);
+      return { pieces, moments: times.length, ms: times.at(-1)! - times[0]! };
+    };
+
+    const first = await listen();
+    expect(first.pieces).toEqual(short);
+    expect(first.moments).toBeGreaterThan(3);
+    expect(first.ms).toBeGreaterThan(100);
+
+    const second = await listen();
+    expect(second.pieces).toEqual(long);
+    expect(second.ms).toBeLessThan(2000);
+  });
+
   it('is finished and saved even if the browser leaves half way', async () => {
     const chat = await talk([...ORDER_DOSA, { text: 'Welcome back.' }]);
     const leave = new AbortController();

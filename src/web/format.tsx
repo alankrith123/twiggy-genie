@@ -89,6 +89,7 @@ function renderBlock(block: string): ReactNode {
 }
 
 function withBold(line: string): ReactNode {
-  // With a capture group, split puts the bold parts at the odd positions.
-  return line.split(/\*\*(.+?)\*\*/g).map((part, index) => (index % 2 ? <b key={index}>{part}</b> : part));
+  // With a capture group, split puts the bold parts at the odd positions. While the words come in, the end
+  // of a bold part may still be missing.
+  return line.split(/\*\*(.*?)(?:\*\*|$)/g).map((part, index) => (index % 2 ? <b key={index}>{part}</b> : part));
 }

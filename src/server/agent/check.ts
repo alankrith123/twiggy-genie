@@ -1,4 +1,5 @@
 import { wrapLanguageModel, type LanguageModelMiddleware } from 'ai';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /**
  * Reads each step of the model before the user does. If a step has neither words nor a tool call, or names
@@ -6,7 +7,8 @@ import { wrapLanguageModel, type LanguageModelMiddleware } from 'ai';
  * note on what was wrong.
  *
  * The prompt forbids both, but a model forgets. In an eval it offered three dishes with prices, all made up,
- * instead of searching. The words now reach the page when their step is complete, on Groq about 0.2 s later.
+ * instead of searching. So the words wait until their step is complete, on Groq about 0.2 s, and then flow
+ * in as the model wrote them.
  */
 
 type WrapStream = NonNullable<LanguageModelMiddleware['wrapStream']>;
@@ -75,10 +77,26 @@ function numbersIn(text: string): Set<string> {
   return new Set([...(text.match(/\d+/g) ?? []), ...grouped.map((number) => number.replaceAll(',', ''))]);
 }
 
+/** Between two pieces of text, which are about a word each. */
+const PAUSE_MS = 15;
+/** However long the reply is. */
+const LONGEST_MS = 500;
+
+/** Only words are paced. Thinking and tool calls go on at once, because nobody sees them being written. */
 function resend(reply: Reply, parts: Part[]): Reply {
+  const pause = Math.min(PAUSE_MS, LONGEST_MS / parts.filter((part) => part.type === 'text-delta').length);
   const stream = new ReadableStream<Part>({
-    start(controller) {
-      for (const part of parts) controller.enqueue(part);
+    async start(controller) {
+      const started = Date.now();
+      let sent = 0;
+      for (const part of parts) {
+        if (part.type === 'text-delta') {
+          // By the clock, not by a fixed sleep: timers are late, on Windows by up to 15 ms each.
+          const early = started + pause * sent++ - Date.now();
+          if (early > 0) await sleep(early);
+        }
+        controller.enqueue(part);
+      }
       controller.close();
     },
   });

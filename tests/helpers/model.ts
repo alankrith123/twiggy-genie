@@ -3,7 +3,8 @@ import { MockLanguageModelV4 } from 'ai/test';
 import type { ModelFactory } from '../../src/server/agent/model';
 
 export type Step =
-  | { text: string }
+  /** In pieces, as a real model sends its words, or all at once. */
+  | { text: string | string[] }
   | { tool: string; input?: Record<string, unknown> }
   | { fails: Error };
 
@@ -70,7 +71,7 @@ function chunksFor(step: Exclude<Step, { fails: Error }>): object[] {
     return [
       { type: 'stream-start', warnings: [] },
       { type: 'text-start', id: 't' },
-      { type: 'text-delta', id: 't', delta: step.text },
+      ...[step.text].flat().map((delta) => ({ type: 'text-delta', id: 't', delta })),
       { type: 'text-end', id: 't' },
       finish('stop'),
     ];
