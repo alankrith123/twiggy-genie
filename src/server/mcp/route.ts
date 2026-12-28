@@ -5,6 +5,7 @@ import { Router } from 'express';
 import type { User } from '../db/schema';
 import type { Ctx } from '../services/context';
 import { findTokenOwner } from '../services/users';
+import { usualOrders } from '../services/usual';
 import { buildMcpServer } from './server';
 
 /**
@@ -15,9 +16,13 @@ import { buildMcpServer } from './server';
 export function mcpRoute(ctx: Ctx): Router {
   const router = Router();
   const handler = toNodeHandler(
-    createMcpHandler(({ authInfo }) => buildMcpServer(ctx, authInfo!.extra!.user as User), {
-      onerror: (error) => console.warn('MCP request refused:', error.message),
-    }),
+    createMcpHandler(
+      async ({ authInfo }) => {
+        const user = authInfo!.extra!.user as User;
+        return buildMcpServer(ctx, user, await usualOrders(ctx, user));
+      },
+      { onerror: (error) => console.warn('MCP request refused:', error.message) },
+    ),
   );
   const bearer = requireBearerAuth({
     verifier: {

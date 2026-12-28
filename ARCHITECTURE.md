@@ -52,6 +52,10 @@ It acts by default. Nothing is bought before the user says yes, so a good guess 
 
 These rules are in the prompt, in `src/server/agent/prompt.ts`. Being wrong here is annoying but not unsafe, so it doesn't need to be enforced in code.
 
+## What Genie remembers
+
+Past orders are the memory. `src/server/services/usual.ts` counts what the user orders most, and the MCP server puts it in its instructions, so "my usual" works in Claude as well as in our own chat. It is worked out fresh each time and leaves out anything the user could not have right now: a dish with a new allergy, a closed restaurant, another city.
+
 ## Guardrails
 
 | Risk | What stops it |

@@ -127,6 +127,14 @@ export const OrderView = z.object({
 });
 export type OrderView = z.infer<typeof OrderView>;
 
+/** Something the user has ordered before, and can have again right now. */
+export const UsualOrder = z.object({
+  times: z.number().int(),
+  restaurant: OrderView.shape.restaurant,
+  items: z.array(CartLine.pick({ dish_id: true, name: true, quantity: true })),
+});
+export type UsualOrder = z.infer<typeof UsualOrder>;
+
 /** Sent over /api/events when something of the user's changes. */
 export const UserEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cart') }),

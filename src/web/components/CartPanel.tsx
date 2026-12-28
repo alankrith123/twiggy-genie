@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { DIET_LABELS, allergenLabel, rupees } from '../../shared/domain';
-import type { CartView, OrderView } from '../../shared/schemas';
+import type { CartView } from '../../shared/schemas';
 import { api, messageOf } from '../api';
-import { STATUS_LABELS, spiceLabel } from '../format';
+import { STATUS_LABELS, dishList, spiceLabel } from '../format';
 import type { Shop } from '../useShop';
 import { OrderCard } from './OrderCard';
 import { Icon, VegMark } from './ui';
@@ -71,10 +71,6 @@ export function CartPanel({ shop, busy, open, onClose, onSay }: Props) {
       )}
     </aside>
   );
-}
-
-function dishList(order: OrderView): string {
-  return order.items.map((item) => `${item.quantity} × ${item.name}`).join(', ');
 }
 
 interface CartProps {

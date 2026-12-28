@@ -142,7 +142,23 @@ describe('guardrails for any outside client', () => {
     const mcp = await connect({ diet: 'jain', allergens: ['tree_nut'], city: 'Pune', budget: 350 });
     expect(mcp.instructions()).toContain('The user: Jain. Allergies: tree nut. Usual budget: ₹350.');
     expect(mcp.instructions()).toContain('Shaniwar Peth, Pune');
+    expect(mcp.instructions()).not.toContain('ordered before');
     await mcp.close();
+  });
+
+  it('tells the assistant what they usually order', async () => {
+    const token = await api.evalToken();
+    const first = await connectMcp(api.url, token);
+    await first.call('add_to_cart', { dish_id: 'D0001', quantity: 2 });
+    const { confirmation_id } = (await first.call('preview_order')).data;
+    await first.call('place_order', { confirmation_id });
+    await first.close();
+
+    const next = await connectMcp(api.url, token);
+    expect(next.instructions()).toContain('\nThe user has ordered before, most often first: 2 x D0001 Mysore Masala Dosa from ');
+    await next.close();
+    const [usual] = (await api.call('GET', '/api/orders/usual', { token })).body;
+    expect(usual).toMatchObject({ times: 1, items: [{ dish_id: 'D0001', quantity: 2 }] });
   });
 });
 

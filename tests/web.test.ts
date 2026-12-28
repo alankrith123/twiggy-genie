@@ -8,7 +8,7 @@ import { SignUpInput, type CartView, type OrderView, type PreviewView } from '..
 import { newGuest } from '../src/web/components/AuthScreen';
 import { Message } from '../src/web/components/Message';
 import { YES, YES_AGAIN } from '../src/web/components/PreviewCard';
-import { RichText } from '../src/web/format';
+import { RichText, usualIdea } from '../src/web/format';
 import { whileInUse } from '../src/web/whileInUse';
 
 const cart: CartView = {
@@ -168,6 +168,12 @@ describe('an order in the chat', () => {
     expect(card('DELIVERED')).not.toContain('Sped up');
     expect(card('CANCELLED')).not.toContain('Sped up');
   });
+});
+
+it('offers to order the same as before', () => {
+  const usual = { times: 1, restaurant: cart.restaurant!, items: cart.items };
+  expect(usualIdea(usual)).toBe('The same as last time: 2 × Mysore Masala Dosa from Chaat Hub 1');
+  expect(usualIdea({ ...usual, times: 2 })).toBe('My usual: 2 × Mysore Masala Dosa from Chaat Hub 1');
 });
 
 describe('text from Genie', () => {

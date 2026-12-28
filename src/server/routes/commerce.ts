@@ -12,6 +12,7 @@ import { addToCart, clearCart, viewCart } from '../services/cart';
 import { getMenu, search } from '../services/catalog';
 import type { Ctx } from '../services/context';
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from '../services/orders';
+import { usualOrders } from '../services/usual';
 import { watchUser } from '../services/watch';
 
 /** Vercel cuts a response off after five minutes. Ended before that, the page connects again by itself. */
@@ -49,6 +50,9 @@ export function commerceRoutes(ctx: Ctx): Router {
   });
   router.get('/orders', async (_req, res) => {
     res.json(await listOrders(ctx, authOf(res).user));
+  });
+  router.get('/orders/usual', async (_req, res) => {
+    res.json(await usualOrders(ctx, authOf(res).user));
   });
   router.get('/orders/:id', async (req, res) => {
     res.json(await trackOrder(ctx, authOf(res).user, req.params.id));

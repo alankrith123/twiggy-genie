@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GenieMessage } from '../../shared/chat';
 import { pendingConfirmation } from '../../shared/consent';
-import type { ProfileView } from '../../shared/schemas';
+import type { ProfileView, UsualOrder } from '../../shared/schemas';
+import { api } from '../api';
+import { usualIdea } from '../format';
 import type { Shop } from '../useShop';
 import { Message } from './Message';
 import { Icon } from './ui';
@@ -122,6 +124,16 @@ function Composer({ busy, onSend }: { busy: boolean; onSend(text: string): void 
 }
 
 function Welcome({ name, onSay }: { name: string; onSay(text: string): void }) {
+  const [usual, setUsual] = useState<UsualOrder>();
+  useEffect(() => {
+    // Only a shortcut: if it cannot be loaded, the page does without it.
+    api.usual().then(
+      ([first]) => setUsual(first),
+      () => {},
+    );
+  }, []);
+  const ideas = [...(usual ? [usualIdea(usual)] : []), ...ideasFor(new Date().getHours())];
+
   return (
     <div className="welcome">
       <h1>Hi {name.split(' ')[0]}, what do you feel like?</h1>
@@ -130,7 +142,7 @@ function Welcome({ name, onSay }: { name: string; onSay(text: string): void }) {
         yes.
       </p>
       <div className="suggestions">
-        {ideasFor(new Date().getHours()).map((idea) => (
+        {ideas.map((idea) => (
           <button key={idea} onClick={() => onSay(idea)}>
             {idea}
           </button>

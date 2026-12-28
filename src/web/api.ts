@@ -5,6 +5,7 @@ import {
   OrderView,
   ProfileView,
   TokenView,
+  UsualOrder,
   type LogInInput,
   type ProfileInput,
   type SignUpInput,
@@ -67,6 +68,7 @@ export const api = {
     request('POST', '/cart/items', CartView, { dish_id: dishId, quantity, mode: 'set' }),
   clearCart: () => request('DELETE', '/cart', CartView),
   orders: () => request('GET', '/orders', z.array(OrderView)),
+  usual: () => request('GET', '/orders/usual', z.array(UsualOrder)),
   cancelOrder: (id: string) => request('POST', `/orders/${id}/cancel`, OrderView),
 
   chat: () => request('GET', '/chat', SavedChat),

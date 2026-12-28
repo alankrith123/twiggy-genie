@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import type { OrderStatus } from '../shared/domain';
+import type { UsualOrder } from '../shared/schemas';
 
 /** Turning data into words and simple markup. */
 
@@ -16,6 +17,16 @@ const SPICE = ['No spice', 'Mild', 'A little spicy', 'Spicy', 'Very spicy', 'Ext
 
 export function spiceLabel(level: number): string {
   return SPICE[level] ?? '';
+}
+
+export function dishList({ items }: { items: { quantity: number; name: string }[] }): string {
+  return items.map((item) => `${item.quantity} × ${item.name}`).join(', ');
+}
+
+/** What the start page offers to someone who has ordered before, in the words it then sends to Genie. */
+export function usualIdea(usual: UsualOrder): string {
+  const opening = usual.times > 1 ? 'My usual' : 'The same as last time';
+  return `${opening}: ${dishList(usual)} from ${usual.restaurant.name}`;
 }
 
 export function clock(iso: string): string {

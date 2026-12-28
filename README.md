@@ -86,7 +86,8 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 | Streaming replies with a tool trace | Done |
 | Live order tracking and a cart that updates live | Done |
 | Hinglish | Partly: Genie answers in it, and "haan, kar do" counts as a yes |
-| Preference memory, voice, group orders, weather suggestions | Not built |
+| Memory of past orders: "my usual" works in the chat, on the start page and in any assistant | Done |
+| Voice, group orders, weather suggestions | Not built |
 
 ## Eval results
 
