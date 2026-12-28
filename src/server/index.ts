@@ -10,6 +10,9 @@ const server = app.listen(env.PORT, (error) => {
   if (error) throw error;
   console.log(`Twiggy Genie is running at http://localhost:${env.PORT}`);
 });
+// Browsers and proxies, such as Render's, use an open connection again. Node closes it after five idle seconds,
+// sometimes just as the next request is on its way, and that request then fails.
+server.keepAliveTimeout = 120_000;
 
 async function shutDown() {
   server.close();
