@@ -2,10 +2,17 @@ import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import type { ModelFactory } from '../../src/server/agent/model';
 
+interface Call {
+  tool: string;
+  input?: Record<string, unknown>;
+}
+
 export type Step =
   /** In pieces, as a real model sends its words, or all at once. */
   | { text: string | string[] }
-  | { tool: string; input?: Record<string, unknown> }
+  | Call
+  /** Several calls in one step. */
+  | { together: Call[] }
   /** Before it starts. */
   | { fails: Error }
   /** In the middle, as Groq does when a tool call does not parse. */
@@ -84,12 +91,12 @@ function chunksFor(step: Exclude<Step, { fails: Error }>): object[] {
   }
   return [
     { type: 'stream-start', warnings: [] },
-    {
+    ...('together' in step ? step.together : [step]).map(({ tool, input = {} }) => ({
       type: 'tool-call',
       toolCallId: `call_${Math.random().toString(36).slice(2)}`,
-      toolName: step.tool,
-      input: JSON.stringify(step.input ?? {}),
-    },
+      toolName: tool,
+      input: JSON.stringify(input),
+    })),
     finish('tool-calls'),
   ];
 }

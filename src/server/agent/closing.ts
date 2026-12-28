@@ -1,6 +1,6 @@
 import { readToolOutput } from '../../shared/chat';
 import { SECOND_CONFIRMATION_ABOVE, rupees } from '../../shared/domain';
-import { OrderView, PreviewView } from '../../shared/schemas';
+import { CartView, OrderView, PreviewView } from '../../shared/schemas';
 import type { Part } from './model';
 
 /**
@@ -40,8 +40,20 @@ export function closingStep(results: ToolResult[]): Part[] | undefined {
 /** Looking something up changes nothing about what there is to say. */
 const LOOKING = new Set(['search_restaurants', 'get_menu', 'view_cart', 'track_order']);
 
+function lastChange(results: ToolResult[]): ToolResult | undefined {
+  return results.findLast(({ toolName }) => !LOOKING.has(toolName));
+}
+
+/** Something new is in the cart, and no preview came after it. A yes could not order it. */
+export function needsPreview(results: ToolResult[]): boolean {
+  const last = lastChange(results);
+  if (last?.toolName !== 'add_to_cart') return false;
+  const { isError, data } = readToolOutput(last.output);
+  return !isError && CartView.parse(data).items.length > 0;
+}
+
 function closingWords(results: ToolResult[]): string | undefined {
-  const last = results.findLast(({ toolName }) => !LOOKING.has(toolName));
+  const last = lastChange(results);
   const { isError, data } = readToolOutput(last?.output);
   if (data.error === 'SECOND_CONFIRMATION_REQUIRED') {
     return (

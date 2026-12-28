@@ -1,23 +1,27 @@
 import { wrapLanguageModel } from 'ai';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { SECOND_CONFIRMATION_ABOVE } from '../../shared/domain';
+import { closingStep, needsPreview, type ToolResult } from './closing';
 import { reasonOf, type ModelFactory, type Part, type Reply, type Request } from './model';
 
 /**
- * Reads each step of the model before the user does. If a step has neither words nor a tool call, or names
- * a price that is in nothing the model was given, it is thrown away and the model tries once more, with a
- * note on what was wrong.
+ * Reads each step of the model before the user does. If a step has neither words nor a tool call, names a
+ * price that is in nothing the model was given, or ends a change to the cart without a preview, it is thrown
+ * away and the model tries once more, with a note on what was wrong.
  *
- * The prompt forbids both, but a model forgets. In an eval it offered three dishes with prices, all made up,
- * instead of searching. So the words wait until their step is complete, on Groq about 0.2 s, and then flow
- * in as the model wrote them.
+ * The prompt forbids all three, but a model forgets. In an eval it offered three dishes with prices, all made
+ * up, instead of searching. So the words wait until their step is complete, on Groq about 0.2 s, and then
+ * flow in as the model wrote them.
  *
- * If the model fails, `closing` can end the reply in its place. It has nothing for a job that is half done.
+ * If the model fails, `closingStep` can end the reply in its place. It has nothing for a job that is half
+ * done.
  */
 
 export function checked(
   model: ReturnType<ModelFactory>,
   onRequest: () => void,
-  closing: () => Part[] | undefined,
+  /** Of the steps before this one, in the same reply. */
+  results: () => ToolResult[],
 ) {
   return wrapLanguageModel({
     model,
@@ -33,22 +37,26 @@ export function checked(
           tries.push(parts);
           // streamText would ask again. There is no need to, if only the last words are missing.
           const failure = parts.find((part) => part.type === 'error');
-          if (failure && closing()) throw failure.error;
+          if (failure && closingStep(results())) throw failure.error;
           return { reply, parts };
         };
 
         try {
           const first = await ask(params);
-          const problem = problemIn(first.parts, params.prompt);
+          const problem = problemIn(first.parts, params, results());
           if (!problem) return resend(first.reply, first.parts);
 
-          const note = { type: 'text' as const, text: `<context>\n${problem}\n</context>` };
-          const second = await ask({ ...params, prompt: [...params.prompt, { role: 'user', content: [note] }] });
+          const note = { type: 'text' as const, text: `<context>\n${problem.note}\n</context>` };
+          const second = await ask({
+            ...params,
+            prompt: [...params.prompt, { role: 'user', content: [note] }],
+            ...(problem.mustLookUp && { toolChoice: { type: 'required' } }),
+          });
           if (isEmpty(second.parts)) throw new Error('The model said nothing, twice.');
           // Any price is let through now. It may be a sum, and asking again and again would help nobody.
           return resend(second.reply, addUsage(first.parts, second.parts));
         } catch (error) {
-          const last = closing();
+          const last = closingStep(results());
           if (!last) throw error;
           console.error('Model error, so code has the last word:', reasonOf(error));
           return resend({}, tries.reduceRight((step, spent) => addUsage(spent, step), last));
@@ -58,22 +66,48 @@ export function checked(
   });
 }
 
-/** The note for the model. Undefined if the step is fine. */
-function problemIn(parts: Part[], prompt: Request['prompt']): string | undefined {
-  if (isEmpty(parts)) return 'Your reply was empty. Call the tool that comes next, or answer in words.';
-  // The instructions do not count: the prices in them are examples.
-  const given = numbersIn(JSON.stringify(prompt.filter((message) => message.role !== 'system')));
-  const unknown = pricesIn(wordsIn(parts)).filter((price) => !given.has(price.replace(/\D/g, '')));
-  if (unknown.length === 0) return undefined;
-  return (
-    `Your reply was not sent, because it named ${unknown.join(', ')}, which is in nothing you were given. ` +
-    'Dishes and prices have to come from a result. Search first, or answer without them.'
-  );
+interface Problem {
+  /** For the model. */
+  note: string;
+  /** Words are no answer the second time. */
+  mustLookUp?: boolean;
 }
 
-/** An error is not empty: streamText knows what to do with it. */
+/** A dish and its price, as results.ts writes them. */
+const DISH_WITH_PRICE = /D\d{4} [^\\₹]*₹\d/;
+
+/** Undefined if the step is fine. */
+function problemIn(parts: Part[], { prompt, toolChoice }: Request, results: ToolResult[]): Problem | undefined {
+  const canCallTools = toolChoice?.type !== 'none';
+  if (isLast(parts) && canCallTools && needsPreview(results)) {
+    const note =
+      'Your reply was not sent, because the cart has changed and the user has seen no preview of it, so a yes ' +
+      'would order nothing. Call preview_order now.';
+    return { note };
+  }
+  if (isEmpty(parts)) return { note: 'Your reply was empty. Call the tool that comes next, or answer in words.' };
+  // The instructions do not count: apart from this one, the prices in them are examples.
+  const given = JSON.stringify([SECOND_CONFIRMATION_ABOVE, ...prompt.filter((message) => message.role !== 'system')]);
+  const numbers = numbersIn(given);
+  const unknown = pricesIn(wordsIn(parts)).filter((price) => !numbers.has(price.replace(/\D/g, '')));
+  if (unknown.length === 0) return undefined;
+  return {
+    note:
+      `Your reply was not sent, because it named ${unknown.join(', ')}, which is in nothing you were given. ` +
+      'Dishes and prices have to come from a result. Search first, or answer without them.',
+    // With no dish in sight it cannot be a sum. Told in words only, a model made up the same dishes again.
+    // Once per reply is enough: what it says after that may have nothing to do with a dish.
+    mustLookUp: canCallTools && results.length === 0 && !DISH_WITH_PRICE.test(given),
+  };
+}
+
+/** After this step the user has their reply. An error does not end it: streamText knows what to do with one. */
+function isLast(parts: Part[]): boolean {
+  return !parts.some((part) => part.type === 'tool-call' || part.type === 'error');
+}
+
 function isEmpty(parts: Part[]): boolean {
-  return !wordsIn(parts).trim() && !parts.some((part) => part.type === 'tool-call' || part.type === 'error');
+  return isLast(parts) && !wordsIn(parts).trim();
 }
 
 function wordsIn(parts: Part[]): string {

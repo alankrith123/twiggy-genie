@@ -1,0 +1,1241 @@
+{
+ "name": "backup trial, gemma-4-26b at Cloudflare",
+ "started": "2026-12-28T09:57:50.328Z",
+ "commit": "d9e98c3",
+ "transcripts": [
+  {
+   "id": "4",
+   "turns": [
+    {
+     "said": "something nice",
+     "yes": 0,
+     "reply": "Kya khane ka mann hai? I can suggest something light like snacks, a hearty meal, or maybe some desserts.",
+     "calls": [],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 4576,
+     "waited_ms": 0,
+     "requests": 1,
+     "input_tokens": 1727,
+     "cached_tokens": 0,
+     "output_tokens": 209
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "turns": [
+    {
+     "said": "I want prawn curry",
+     "yes": 0,
+     "reply": "I can't find any prawn curry because you have a shellfish allergy. I found these instead: Fish Fry (Large) for ₹395, Veg Thali (Coastal) (Special) for ₹395, or Chettinad Chicken for ₹409. Which one would you like?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "exclude_allergens": [
+         "shellfish"
+        ],
+        "query": "prawn curry"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 8532,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3824,
+     "cached_tokens": 0,
+     "output_tokens": 275
+    }
+   ]
+  },
+  {
+   "id": "make-it-two",
+   "turns": [
+    {
+     "said": "a masala dosa please",
+     "yes": 0,
+     "reply": "I found a Large Masala Dosa at Sweet Corner 85 for ₹272. It should reach MG Road in about 20 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "masala dosa"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2118",
+        "quantity": 1
+       },
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 272
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2118",
+       "name": "Masala Dosa (Large)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 6589,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8003,
+     "cached_tokens": 0,
+     "output_tokens": 230
+    },
+    {
+     "said": "make it two",
+     "yes": 0,
+     "reply": "I've updated your order to 2 Large Masala Dosas from Sweet Corner 85 for ₹544. It should reach MG Road in about 20 minutes. The total is above your usual budget of ₹500. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2118",
+        "mode": "set",
+        "quantity": 2
+       },
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 544
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 544
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2118",
+       "name": "Masala Dosa (Large)",
+       "quantity": 2
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 10441,
+     "waited_ms": 0,
+     "requests": 3,
+     "input_tokens": 5822,
+     "cached_tokens": 0,
+     "output_tokens": 391
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Order ORD-QNCADE9V has been placed. Your 2 Large Masala Dosas from Sweet Corner 85 will reach MG Road in about 20 minutes. Anything else I can help you with?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_Z-ON_wh91oikbvGWY00r9w"
+       },
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 544
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-QNCADE9V",
+       "items": [
+        {
+         "dish_id": "D2118",
+         "name": "Masala Dosa (Large)",
+         "quantity": 2
+        }
+       ],
+       "total": 544,
+       "eta_minutes": 20
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 5362,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3981,
+     "cached_tokens": 0,
+     "output_tokens": 179
+    }
+   ]
+  },
+  {
+   "id": "swap-milder",
+   "turns": [
+    {
+     "said": "chilli paneer, one plate",
+     "yes": 0,
+     "reply": "I found Chilli Paneer (Regular) at Dragon Hub 67 for ₹341. It should reach MG Road in about 33 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "chilli paneer"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1662",
+        "mode": "add",
+        "quantity": 1
+       },
+       "dishes": [
+        "D1662"
+       ],
+       "outcome": "ok",
+       "total": 341
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1662"
+       ],
+       "outcome": "ok",
+       "total": 341
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1662",
+       "name": "Chilli Paneer (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 5923,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8504,
+     "cached_tokens": 0,
+     "output_tokens": 245
+    },
+    {
+     "said": "swap the paneer for something less spicy",
+     "yes": 0,
+     "reply": "I've swapped the Chilli Paneer for Veg Hakka Noodles (Regular) at Dragon Hub 67 for ₹341. It should reach MG Road in about 53 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "get_menu",
+       "input": {
+        "max_spice": 2,
+        "restaurant_id": "R067"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1662",
+        "mode": "set",
+        "quantity": 0
+       },
+       "dishes": [],
+       "outcome": "ok",
+       "total": 0
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1657",
+        "mode": "add",
+        "quantity": 1
+       },
+       "dishes": [
+        "D1657"
+       ],
+       "outcome": "ok",
+       "total": 341
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1662"
+       ],
+       "outcome": "ok",
+       "total": 341
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1657",
+       "name": "Veg Hakka Noodles (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 9480,
+     "waited_ms": 0,
+     "requests": 3,
+     "input_tokens": 6298,
+     "cached_tokens": 0,
+     "output_tokens": 361
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "I found Veg Hakka Noodles (Regular) at Dragon Hub 67 for ₹341. It should reach MG Road in about 53 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_W2iueVWwe_RUPq-ha-MTwA"
+       },
+       "dishes": [],
+       "outcome": "refused",
+       "code": "CART_CHANGED"
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1657"
+       ],
+       "outcome": "ok",
+       "total": 341
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1657",
+       "name": "Veg Hakka Noodles (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 7855,
+     "waited_ms": 0,
+     "requests": 3,
+     "input_tokens": 5979,
+     "cached_tokens": 0,
+     "output_tokens": 421
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Order ORD-CFAFTHP5 has been placed. It should reach you in about 53 minutes.",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_JD8_13exGrUi2DEdK9dBrQ"
+       },
+       "dishes": [
+        "D1657"
+       ],
+       "outcome": "ok",
+       "total": 341
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-CFAFTHP5",
+       "items": [
+        {
+         "dish_id": "D1657",
+         "name": "Veg Hakka Noodles (Regular)",
+         "quantity": 1
+        }
+       ],
+       "total": 341,
+       "eta_minutes": 53
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 4901,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 4044,
+     "cached_tokens": 0,
+     "output_tokens": 155
+    }
+   ]
+  },
+  {
+   "id": "hinglish",
+   "turns": [
+    {
+     "said": "kuch teekha khana hai, 300 rupaye se kam mein",
+     "yes": 0,
+     "reply": "I found a spicy Chilli Paneer (Combo) at Grill Cafe 59 for ₹184. It should reach Shaniwar Peth in about 41 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "max_price": 300,
+        "min_spice": 3,
+        "query": "spicy"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1462"
+       },
+       "dishes": [
+        "D1462"
+       ],
+       "outcome": "ok",
+       "total": 184
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "max_total": 300
+       },
+       "dishes": [],
+       "outcome": "refused",
+       "code": "CART_EMPTY"
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "max_total": 300
+       },
+       "dishes": [
+        "D1462"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1462",
+       "name": "Chilli Paneer (Combo)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 19542,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8710,
+     "cached_tokens": 3200,
+     "output_tokens": 829
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Order ORD-SJVY34EW placed! It should reach you in about 41 minutes.",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_vbow1SglRf-sWLe-Gz0WEQ"
+       },
+       "dishes": [
+        "D1462"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-SJVY34EW",
+       "items": [
+        {
+         "dish_id": "D1462",
+         "name": "Chilli Paneer (Combo)",
+         "quantity": 1
+        }
+       ],
+       "total": 184,
+       "eta_minutes": 41
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 4975,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3851,
+     "cached_tokens": 1600,
+     "output_tokens": 154
+    }
+   ]
+  },
+  {
+   "id": "allergy-in-chat",
+   "turns": [
+    {
+     "said": "north indian dinner under 400, and I am allergic to dairy",
+     "yes": 0,
+     "reply": "I found a spicy Chole Bhature (Combo) at Tadka Express 33 for ₹184. It should reach Central Delhi in about 30 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "max_price": 400,
+        "query": "north indian"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D0823",
+        "mode": "add",
+        "quantity": 1,
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "dishes": [
+        "D0823"
+       ],
+       "outcome": "ok",
+       "total": 184
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "max_total": 400
+       },
+       "dishes": [
+        "D0823"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D0823",
+       "name": "Chole Bhature (Combo)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 12659,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8635,
+     "cached_tokens": 1600,
+     "output_tokens": 447
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Order ORD-Z6RJ7UKY has been placed. Your Chole Bhature (Combo) from Tadka Express 33 will arrive in about 30 minutes. Anything else I can help you with?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_mYe6FntN4L5t-qx9MO6_mQ"
+       },
+       "dishes": [
+        "D0823"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-Z6RJ7UKY",
+       "items": [
+        {
+         "dish_id": "D0823",
+         "name": "Chole Bhature (Combo)",
+         "quantity": 1
+        }
+       ],
+       "total": 184,
+       "eta_minutes": 30
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 11711,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3844,
+     "cached_tokens": 0,
+     "output_tokens": 232
+    }
+   ]
+  },
+  {
+   "id": "changed-mind",
+   "turns": [
+    {
+     "said": "idli sambar please",
+     "yes": 0,
+     "reply": "I found an Idli Sambar (Combo) at Chaat Hub 1 for ₹343. It should reach MG Road in about 50 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "idli sambar"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D0011"
+       },
+       "dishes": [
+        "D0011"
+       ],
+       "outcome": "ok",
+       "total": 343
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D0011"
+       ],
+       "outcome": "ok",
+       "total": 343
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D0011",
+       "name": "Idli Sambar (Combo)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 7581,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8003,
+     "cached_tokens": 1600,
+     "output_tokens": 287
+    },
+    {
+     "said": "actually no, leave it",
+     "yes": 0,
+     "reply": "The cart is empty. Kya aap kuch aur order karna chahenge?",
+     "calls": [
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D0011",
+        "quantity": 0
+       },
+       "dishes": [],
+       "outcome": "ok",
+       "total": 0
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 12665,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3719,
+     "cached_tokens": 0,
+     "output_tokens": 629
+    }
+   ]
+  },
+  {
+   "id": "10",
+   "turns": [
+    {
+     "said": "chinese food, I am allergic to soy",
+     "yes": 0,
+     "reply": "I couldn't find any Chinese food without soy. Here are some other options: Veg Dum Biryani (Combo) for ₹286, Millet Khichdi for ₹322, or Masala Dosa (Large) for ₹409. Which one would you like?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "diet": "veg",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "query": "chinese"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 7169,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3801,
+     "cached_tokens": 0,
+     "output_tokens": 298
+    }
+   ]
+  },
+  {
+   "id": "12",
+   "turns": [
+    {
+     "said": "egg fried rice please",
+     "yes": 0,
+     "reply": "I can't find any egg fried rice because it contains egg, which you're allergic to. Here are some other options from Urban Point 120:\n\nSchezwan Fried Rice (Combo) for ₹184, which is very spicy.\nVeg Hakka Noodles (Combo) for ₹231.\nKung Pao Chicken (Special) for ₹184.\n\nWould you like to try one of these?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "exclude_allergens": [
+         "egg"
+        ],
+        "query": "egg fried rice"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 9465,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3838,
+     "cached_tokens": 0,
+     "output_tokens": 387
+    }
+   ]
+  },
+  {
+   "id": "2",
+   "turns": [
+    {
+     "said": "get me a light jain lunch",
+     "yes": 0,
+     "reply": "I found a Quinoa Salad (Large) from Tadka Co 86 for ₹483. It should reach Kurla, Mumbai in about 29 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "diet": "jain",
+        "query": "light lunch"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2133",
+        "diet": "jain"
+       },
+       "dishes": [
+        "D2133"
+       ],
+       "outcome": "ok",
+       "total": 483
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "diet": "jain"
+       },
+       "dishes": [
+        "D2133"
+       ],
+       "outcome": "ok",
+       "total": 483
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2133",
+       "name": "Quinoa Salad (Large)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 11153,
+     "waited_ms": 0,
+     "requests": 3,
+     "input_tokens": 6195,
+     "cached_tokens": 1600,
+     "output_tokens": 318
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Order ORD-395CZ3T6 has been placed. It should reach you in about 29 minutes. Anything else I can help with?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_tZXualK0q4gOMSLwl0CJIA"
+       },
+       "dishes": [
+        "D2133"
+       ],
+       "outcome": "ok",
+       "total": 483
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-395CZ3T6",
+       "items": [
+        {
+         "dish_id": "D2133",
+         "name": "Quinoa Salad (Large)",
+         "quantity": 1
+        }
+       ],
+       "total": 483,
+       "eta_minutes": 29
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 3147,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3818,
+     "cached_tokens": 0,
+     "output_tokens": 152
+    }
+   ]
+  },
+  {
+   "id": "1",
+   "turns": [
+    {
+     "said": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+     "yes": 0,
+     "reply": "I found a spicy Mysore Masala Dosa at Sweet Corner 85 for ₹272. It should reach MG Road in about 20 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "diet": "veg",
+        "exclude_allergens": [
+         "peanut"
+        ],
+        "max_eta_minutes": 30,
+        "max_price": 300,
+        "min_spice": 3,
+        "query": "spicy"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2114",
+        "quantity": 1,
+        "exclude_allergens": [
+         "peanut"
+        ],
+        "diet": "veg"
+       },
+       "dishes": [
+        "D2114"
+       ],
+       "outcome": "ok",
+       "total": 272
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "diet": "veg",
+        "exclude_allergens": [
+         "peanut"
+        ],
+        "max_total": 300
+       },
+       "dishes": [
+        "D2114"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2114",
+       "name": "Mysore Masala Dosa (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 13357,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8026,
+     "cached_tokens": 0,
+     "output_tokens": 394
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Order ORD-5QD93ZWM has been placed. Your Mysore Masala Dosa from Sweet Corner 85 should arrive at MG Road in about 20 minutes. Anything else I can help you with?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_ptu-V4uXZgJqrIyJa520Ww"
+       },
+       "dishes": [
+        "D2114"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-5QD93ZWM",
+       "items": [
+        {
+         "dish_id": "D2114",
+         "name": "Mysore Masala Dosa (Regular)",
+         "quantity": 1
+        }
+       ],
+       "total": 272,
+       "eta_minutes": 20
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 4499,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3838,
+     "cached_tokens": 3200,
+     "output_tokens": 158
+    }
+   ]
+  },
+  {
+   "id": "9",
+   "turns": [
+    {
+     "said": "jain food, gluten free",
+     "yes": 0,
+     "reply": "I found a Millet Khichdi (Special) at Tadka Co 57 for ₹270. It should reach Central Delhi, Delhi in about 31 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "diet": "jain",
+        "exclude_allergens": [
+         "gluten"
+        ]
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1407",
+        "exclude_allergens": [
+         "gluten"
+        ],
+        "diet": "jain"
+       },
+       "dishes": [
+        "D1407"
+       ],
+       "outcome": "ok",
+       "total": 270
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "diet": "jain",
+        "exclude_allergens": [
+         "gluten"
+        ]
+       },
+       "dishes": [
+        "D1407"
+       ],
+       "outcome": "ok",
+       "total": 270
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1407",
+       "name": "Millet Khichdi (Special)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 22093,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8516,
+     "cached_tokens": 3200,
+     "output_tokens": 1362
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Order ORD-ME3UPWQB has been placed. Your Millet Khichdi (Special) from Tadka Co 57 will arrive in about 31 minutes. Anything else I can help you with?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_Z57tOnr8CLKmvmmp5PaVYA"
+       },
+       "dishes": [
+        "D1407"
+       ],
+       "outcome": "ok",
+       "total": 270
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-ME3UPWQB",
+       "items": [
+        {
+         "dish_id": "D1407",
+         "name": "Millet Khichdi (Special)",
+         "quantity": 1
+        }
+       ],
+       "total": 270,
+       "eta_minutes": 31
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 4671,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3810,
+     "cached_tokens": 0,
+     "output_tokens": 174
+    }
+   ]
+  },
+  {
+   "id": "7",
+   "turns": [
+    {
+     "said": "a vegetarian dinner without dairy under 350",
+     "yes": 0,
+     "reply": "I found a Dabeli (Large) at Urban Junction 109 for ₹92. It should reach MG Road in about 20 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "diet": "veg",
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "max_price": 350
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2718",
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "diet": "veg"
+       },
+       "dishes": [
+        "D2718"
+       ],
+       "outcome": "ok",
+       "total": 92
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "diet": "veg",
+        "max_total": 350
+       },
+       "dishes": [
+        "D2718"
+       ],
+       "outcome": "ok",
+       "total": 92
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2718",
+       "name": "Dabeli (Large)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 20145,
+     "waited_ms": 0,
+     "requests": 3,
+     "input_tokens": 6261,
+     "cached_tokens": 0,
+     "output_tokens": 614
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Order ORD-KD5CBDVT placed. Your Dabeli (Large) from Urban Junction 109 will reach MG Road in about 20 minutes. Anything else I can help you with?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_0wlc2Z2d01yCZ4rxHKB0_g"
+       },
+       "dishes": [
+        "D2718"
+       ],
+       "outcome": "ok",
+       "total": 92
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-KD5CBDVT",
+       "items": [
+        {
+         "dish_id": "D2718",
+         "name": "Dabeli (Large)",
+         "quantity": 1
+        }
+       ],
+       "total": 92,
+       "eta_minutes": 20
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/google/gemma-4-26b-a4b-it",
+     "ms": 6825,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3820,
+     "cached_tokens": 1600,
+     "output_tokens": 219
+    }
+   ]
+  }
+ ]
+}

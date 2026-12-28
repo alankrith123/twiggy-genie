@@ -223,6 +223,12 @@ describe('sloppy input from models', () => {
     expect(CancelOrderInput.parse({ order_id: 'ORD\u20137K2M' })).toEqual({ order_id: 'ORD-7K2M' });
   });
 
+  it('takes a word for "nothing" as no swap, so that an ordinary order does not fail', () => {
+    for (const replaces of ['null', 'None', 'n/a', ' ']) {
+      expect(AddToCartInput.parse({ dish_id: 'D0001', replaces }).replaces).toBeUndefined();
+    }
+  });
+
   it('keeps a limit that came under another name in the cart and the preview too', () => {
     expect(AddToCartInput.parse({ item_id: 'D0001', allergens: 'peanut' })).toMatchObject({
       dish_id: 'D0001',

@@ -329,19 +329,35 @@ describe('a backup at a second provider', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it('counts as broken when it does not answer in time', async () => {
-    const { groq, backup } = await withBackup(allBusy(100), []);
-    backup.server.removeAllListeners('request');
-    const limit = new AbortController();
+  /** Lets time run out for one step of the backup after the other, as soon as each has reached it. */
+  function timeRunsOut(backup: Awaited<ReturnType<typeof standIn>>, times: number) {
+    const answer = backup.server.listeners('request')[0] as (...args: unknown[]) => void;
+    const limits: AbortController[] = [];
     const timeout = AbortSignal.timeout;
-    const spy = vi.spyOn(AbortSignal, 'timeout');
-    spy.mockImplementation((ms) => (ms === 30_000 ? limit.signal : timeout.call(AbortSignal, ms)));
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      if (ms !== 20_000) return timeout.call(AbortSignal, ms);
+      return limits[limits.push(new AbortController()) - 1]!.signal;
+    });
     onTestFinished(() => spy.mockRestore());
+    backup.server.removeAllListeners('request').on('request', (...args) => {
+      if (limits.length > times) answer(...args);
+      else limits.at(-1)!.abort(new DOMException('Too slow', 'TimeoutError'));
+    });
+    return limits;
+  }
 
-    const reply = groq.say('hi');
-    await expect.poll(() => spy.mock.calls.flat()).toContain(30_000);
-    limit.abort(new DOMException('Too slow', 'TimeoutError'));
-    expect((await reply).error).toBe('Genie is very busy right now. Please try again in about 2 minutes.');
+  it('gets one more try when it does not answer in time', async () => {
+    const { groq, backup, log } = await withBackup(allBusy(100), [says('Hi.')]);
+    timeRunsOut(backup, 1);
+    expect(await groq.say('hi')).toMatchObject({ words: 'Hi.', metadata: { model: NAME } });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('counts as broken when it does not answer in time twice', async () => {
+    const { groq, backup } = await withBackup(allBusy(100), []);
+    const limits = timeRunsOut(backup, 2);
+    expect((await groq.say('hi')).error).toBe('Genie is very busy right now. Please try again in about 2 minutes.');
+    expect(limits).toHaveLength(2);
   });
 
   it.each<[string, Partial<ModelSettings>]>([

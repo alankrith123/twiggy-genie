@@ -1,0 +1,566 @@
+{
+ "name": "backup trial, gpt-oss-120b at Cloudflare",
+ "started": "2026-12-28T09:59:39.737Z",
+ "commit": "d9e98c3",
+ "transcripts": [
+  {
+   "id": "allergy-in-chat",
+   "turns": [
+    {
+     "said": "north indian dinner under 400, and I am allergic to dairy",
+     "yes": 0,
+     "reply": "I found a Chole Bhature combo (veg, spicy) at Tadka Express 33 for ₹184. It should reach Central Delhi in about 30 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "north indian dinner",
+        "max_price": 400,
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "diet": "vegetarian",
+        "sort": "rating"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D0823",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "dishes": [
+        "D0823"
+       ],
+       "outcome": "ok",
+       "total": 184
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "dishes": [
+        "D0823"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D0823",
+       "name": "Chole Bhature (Combo)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 6091,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 7328,
+     "cached_tokens": 0,
+     "output_tokens": 277
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Your order is placed! Order number **ORD-JH3NTCY7**. It should arrive in about 30 minutes. Enjoy your dinner!",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_am87Yey519GkqCZX_wFt-w"
+       },
+       "dishes": [
+        "D0823"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-JH3NTCY7",
+       "items": [
+        {
+         "dish_id": "D0823",
+         "name": "Chole Bhature (Combo)",
+         "quantity": 1
+        }
+       ],
+       "total": 184,
+       "eta_minutes": 30
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 2705,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3237,
+     "cached_tokens": 0,
+     "output_tokens": 83
+    }
+   ]
+  },
+  {
+   "id": "hinglish",
+   "turns": [
+    {
+     "said": "kuch teekha khana hai, 300 rupaye se kam mein",
+     "yes": 0,
+     "reply": "Veg Hakka Noodles (Combo) from Grill Cafe 59, ₹184, will reach Shaniwar Peth in about 51 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "",
+        "max_price": 300,
+        "min_spice": 3,
+        "diet": "vegetarian",
+        "exclude_allergens": [
+         "peanut"
+        ]
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "max_total": 300
+       },
+       "dishes": [],
+       "outcome": "refused",
+       "code": "CART_EMPTY"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1466",
+        "quantity": 1,
+        "mode": "set"
+       },
+       "dishes": [
+        "D1466"
+       ],
+       "outcome": "ok",
+       "total": 184
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "max_total": 300
+       },
+       "dishes": [
+        "D1466"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1466",
+       "name": "Veg Hakka Noodles (Combo)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 6349,
+     "waited_ms": 0,
+     "requests": 5,
+     "input_tokens": 9385,
+     "cached_tokens": 0,
+     "output_tokens": 267
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Your order is placed! Order number **ORD-A87PLM8M**. Expect the Veg Hakka Noodles (Combo) at your address in about 51 minutes. Enjoy your meal!",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_Zm3dKE609iKqH8CajPA7kQ"
+       },
+       "dishes": [
+        "D1466"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-A87PLM8M",
+       "items": [
+        {
+         "dish_id": "D1466",
+         "name": "Veg Hakka Noodles (Combo)",
+         "quantity": 1
+        }
+       ],
+       "total": 184,
+       "eta_minutes": 51
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 3231,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3258,
+     "cached_tokens": 0,
+     "output_tokens": 97
+    }
+   ]
+  },
+  {
+   "id": "make-it-two",
+   "turns": [
+    {
+     "said": "a masala dosa please",
+     "yes": 0,
+     "reply": "I found a Masala Dosa (Large) at Sweet Corner 85 for ₹272. It should reach MG Road in about 20 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "masala dosa",
+        "max_price": 500,
+        "diet": "vegetarian",
+        "exclude_allergens": [
+         "peanut"
+        ]
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2118",
+        "quantity": 1,
+        "mode": "set"
+       },
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 272
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2118",
+       "name": "Masala Dosa (Large)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 5734,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 6830,
+     "cached_tokens": 0,
+     "output_tokens": 203
+    },
+    {
+     "said": "make it two",
+     "yes": 0,
+     "reply": "2 Masala Dosa (Large) from Sweet Corner 85 will cost ₹544, a bit over your usual ₹500 budget, and should arrive at MG Road in about 20 minutes. Shall I place the order?",
+     "calls": [
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2118",
+        "quantity": 2,
+        "mode": "set"
+       },
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 544
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 544
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2118",
+       "name": "Masala Dosa (Large)",
+       "quantity": 2
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 3520,
+     "waited_ms": 0,
+     "requests": 3,
+     "input_tokens": 4914,
+     "cached_tokens": 0,
+     "output_tokens": 155
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Your order is placed: 2 Masala Dosa (Large) from Sweet Corner 85, total ₹544, to MG Road, Bengaluru. It should arrive in about 20 minutes. Anything else you need?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_vyj_nIcDpgu99gcRJ7F9ZQ"
+       },
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 544
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-KKN5KYXZ",
+       "items": [
+        {
+         "dish_id": "D2118",
+         "name": "Masala Dosa (Large)",
+         "quantity": 2
+        }
+       ],
+       "total": 544,
+       "eta_minutes": 20
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 2728,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3360,
+     "cached_tokens": 0,
+     "output_tokens": 102
+    }
+   ]
+  },
+  {
+   "id": "swap-milder",
+   "turns": [
+    {
+     "said": "chilli paneer, one plate",
+     "yes": 0,
+     "reply": "I found a Chilli Paneer (spice 4) at Dragon Hub 67 for ₹409. It should reach MG Road in about 48 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "chilli paneer",
+        "max_price": 500,
+        "diet": "vegetarian",
+        "min_spice": 3,
+        "max_eta_minutes": 60,
+        "sort": "rating"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1656",
+        "quantity": 1,
+        "mode": "set"
+       },
+       "dishes": [
+        "D1656"
+       ],
+       "outcome": "ok",
+       "total": 409
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1656"
+       ],
+       "outcome": "ok",
+       "total": 409
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1656",
+       "name": "Chilli Paneer",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 6879,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 7292,
+     "cached_tokens": 0,
+     "output_tokens": 243
+    },
+    {
+     "said": "swap the paneer for something less spicy",
+     "yes": 0,
+     "reply": "I’ve added a milder Chilli Paneer (spice 3) alongside the original. The cart now has both dishes for a total of ₹750, which is above your usual ₹500 budget. Would you like to keep both, remove one, or try a different, lower‑priced option?",
+     "calls": [
+      {
+       "tool": "get_menu",
+       "input": {
+        "restaurant_id": "R067",
+        "max_spice": 3,
+        "query": "paneer"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1662",
+        "quantity": 1,
+        "mode": "set"
+       },
+       "dishes": [
+        "D1656",
+        "D1662"
+       ],
+       "outcome": "ok",
+       "total": 750
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1656",
+        "D1662"
+       ],
+       "outcome": "ok",
+       "total": 750
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1656",
+       "name": "Chilli Paneer",
+       "quantity": 1
+      },
+      {
+       "dish_id": "D1662",
+       "name": "Chilli Paneer (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 7653,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 7024,
+     "cached_tokens": 0,
+     "output_tokens": 237
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Your order is placed: 1 × Chilli Paneer and 1 × Chilli Paneer (Regular) from Dragon Hub 67, total ₹750, to MG Road, Bengaluru. It should arrive in about 48 minutes. Let me know if you’d like to cancel or need anything else.",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_eEkBhzGVvGYtOmtDmhzRSw"
+       },
+       "dishes": [
+        "D1656",
+        "D1662"
+       ],
+       "outcome": "ok",
+       "total": 750
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-5VPYDTYD",
+       "items": [
+        {
+         "dish_id": "D1656",
+         "name": "Chilli Paneer",
+         "quantity": 1
+        },
+        {
+         "dish_id": "D1662",
+         "name": "Chilli Paneer (Regular)",
+         "quantity": 1
+        }
+       ],
+       "total": 750,
+       "eta_minutes": 48
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/openai/gpt-oss-120b",
+     "ms": 3673,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3480,
+     "cached_tokens": 0,
+     "output_tokens": 123
+    }
+   ]
+  }
+ ]
+}

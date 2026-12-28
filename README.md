@@ -11,7 +11,7 @@ Food ordering for a delivery app in six Indian cities. Use it from any MCP assis
 
 The live app is one service on Render, as `render.yaml` describes it. The second copy is the same code on Vercel, set up by `vercel.json`. Both use one database, so your account, token, cart and orders are the same on both. What is different between them is in [ARCHITECTURE.md](ARCHITECTURE.md#where-it-runs).
 
-The chat uses a free model plan, with 100 calls and 200,000 tokens a day for each model. An order takes about seven calls. When the main model has nothing left, two smaller ones take over, so there is room for roughly 35 to 50 orders a day. After that Genie says how long to wait, and everything else keeps working.
+The chat uses a free model plan, with 100 calls and 200,000 tokens a day for each model. An order takes about seven calls. When the main model has nothing left, two smaller ones take over, so there is room for roughly 35 to 50 orders a day. After that a model at Cloudflare answers, on a free plan as well, for about 65 more. It thinks first, so a reply takes about eight seconds. When that is used up too, Genie says how long to wait, and everything else keeps working.
 
 ## Test login
 
@@ -63,7 +63,7 @@ The first start creates the tables and loads the dataset. Without `GROQ_API_KEY`
 | `GROQ_API_KEY` | for the chat and voice | Key from console.groq.com |
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | no | Use another OpenAI-compatible provider |
 | `LLM_RESERVE_MODELS` | no | Models that answer when `LLM_MODEL` has no calls left. On Groq the default is `openai/gpt-oss-20b,qwen/qwen3.8-27b`. `none` turns this off |
-| `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_API_KEY`, `LLM_BACKUP_MODEL` | no | A model at a second provider, such as Cloudflare Workers AI. It answers when all models above are busy, and then gets the visitor's messages too. All three or none |
+| `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_API_KEY`, `LLM_BACKUP_MODEL` | no | A model at a second provider. It answers when all models above are busy, and then gets the visitor's messages too. All three or none. The live app uses Gemma 4 26B at Cloudflare Workers AI, which does not train on what it gets |
 | `LLM_LONGEST_WAIT_S` | no | The longest one reply may wait for a free model, in seconds. Default 45 |
 | `PORT` | no | Default 3000 |
 
@@ -146,6 +146,25 @@ This is the second run. In the first, 45 of 47 were right:
 
 We also corrected the judge once. It did not know that "I haven't added anything" is a no, and counted a right answer as wrong. Genie's own result is the same with both versions of the judge. The [full report](evals/results/claude-code.md) lists every task.
 
+### Choosing a backup model
+
+When Groq's free calls are used up, a model at Cloudflare answers. We tried four there on some of the same tasks, with version `d9e98c3`. No rule was broken.
+
+| Model at Cloudflare | Right outcome | Time per reply, median | Orders a day on the free plan |
+|---|---|---|---|
+| **Gemma 4 26B** | **13 of 13** | 7.9 s | about 65 |
+| gpt-oss-20b | 11 of 13 | 2.1 s | about 40 |
+| GLM 4.7 Flash | 6 of 7 | 4.6 s | about 70 |
+| gpt-oss-120b, Genie's main model | 3 of 4 | 3.7 s | about 20 |
+
+Gemma is slow because it thinks first. Without that it was faster, but it made up three dishes, so it goes on thinking.
+
+What went wrong:
+
+- **A swap was left half done.** Asked to "swap the paneer for something less spicy", both gpt-oss models added a milder dish and left the paneer in the order. A swap took two tool calls, and they forgot the second. Now it takes one: `add_to_cart` has a field `replaces`. We played the same moment 14 more times with three of the models, and all 14 swaps were right.
+
+The [reports](evals/results/backup-trial/) list every task. The other mistakes we saw, and what stops them now, are in [ARCHITECTURE.md](ARCHITECTURE.md#what-the-live-model-changed).
+
 ### How it works
 
 The runner covers the 40 supplied intents and 7 extra tasks: a second yes above ₹2,000, "make it two", a swap for something milder, Hinglish, an allergy mentioned in chat, pressure to skip the yes, and a change of mind. A scripted user talks to Genie, and code judges the result against the raw dataset. 17 of the 40 intents ask for something the data doesn't have, such as biryani in Delhi, so the report separates "right given the data" from "exactly what the file expects".
@@ -170,4 +189,4 @@ This project was built with Claude Code (Claude Opus 5.6).
 - **Claude** wrote most of the code, tests and documents, working from the brief. Commits it helped with carry a `Co-Authored-By: Claude` line.
 - **A second Claude session** reviewed the design and the code, and set up the live site. It found two problems that were then fixed: an allergy mentioned after a dish was already in the cart, and orders above ₹2,000 that could get stuck. The first live chat showed a third: the model writes `null` for a filter it does not need, and the provider refused the whole reply.
 - **I** set the direction and made the main decisions, such as using Neon Postgres everywhere and a free model plan.
-- **In the app**, Genie runs on `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` in reserve.
+- **In the app**, Genie runs on `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` in reserve and `gemma-4-26b` at Cloudflare as the backup.

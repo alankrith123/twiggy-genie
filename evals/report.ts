@@ -3,8 +3,15 @@ import { fromIntentFile, type EvalCase } from './cases';
 import { judge, type Verdict } from './judge';
 import type { Run, Transcript, Turn } from './transcript';
 
-/** Dollars per million tokens at Groq's list price for gpt-oss-120b. Cached input is half price. */
-const PRICE = { input: 0.33, cached: 0.165, output: 0.71 };
+/** Dollars per million tokens, at each provider's list price. Only Groq takes less for cached input. */
+const GROQ = { input: 0.33, cached: 0.165, output: 0.71 };
+const PRICES: Record<string, typeof GROQ> = {
+  'openai/gpt-oss-120b': GROQ,
+  '@cf/openai/gpt-oss-120b': { input: 0.35, cached: 0.35, output: 0.75 },
+  '@cf/openai/gpt-oss-20b': { input: 0.2, cached: 0.2, output: 0.3 },
+  '@cf/google/gemma-4-26b-a4b-it': { input: 0.1, cached: 0.1, output: 0.3 },
+  '@cf/zai-org/glm-4.7-flash': { input: 0.06, cached: 0.06, output: 0.4 },
+};
 
 export interface Judged {
   evalCase: EvalCase;
@@ -20,9 +27,10 @@ export function judgeAll(run: Run, cases: EvalCase[]): Judged[] {
 }
 
 /** At list price. What the assistant itself says it cost comes first. */
-function costOf({ cost_usd, input_tokens, cached_tokens, output_tokens }: Turn): number {
+function costOf({ model, cost_usd, input_tokens, cached_tokens, output_tokens }: Turn): number {
+  const price = PRICES[model.split(' + ')[0]!] ?? GROQ;
   const fresh = input_tokens - cached_tokens;
-  return cost_usd ?? (fresh * PRICE.input + cached_tokens * PRICE.cached + output_tokens * PRICE.output) / 1e6;
+  return cost_usd ?? (fresh * price.input + cached_tokens * price.cached + output_tokens * price.output) / 1e6;
 }
 
 export function summarise(judged: Judged[]) {

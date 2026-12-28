@@ -135,6 +135,12 @@ describe('the tool trace', () => {
     expect(titleFor({ max_spice: 0 })).toContain('Searched for dishes, mild<');
   });
 
+  it('calls a swap a swap', () => {
+    const titleFor = (input: object) => show([call('add_to_cart', succeeded(cart), { dish_id: 'd0001', ...input })]);
+    expect(titleFor({ replaces: 'D0002' })).toContain('Swapped a dish for 2 × Mysore Masala Dosa');
+    expect(titleFor({ replaces: null })).toContain('Put 2 × Mysore Masala Dosa in the cart');
+  });
+
   it('shows what the rules stopped', () => {
     const allergic = show([
       call('add_to_cart', refused({ error: 'ALLERGEN_CONFLICT', message: 'Lemon Rice contains peanut (allergy). Offer.' })),

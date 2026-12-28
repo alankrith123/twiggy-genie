@@ -74,7 +74,7 @@ export function buildMcpServer(ctx: Ctx, user: User, usual: UsualOrder[]): McpSe
       description:
         'Add a dish, change how many, or remove it with quantity 0. Returns the whole cart. Refuses anything ' +
         "against the user's diet or allergies, closed restaurants, and a second restaurant in the same cart. " +
-        'To swap dishes, add the new one first, then set the old one to quantity 0.',
+        'To swap a dish, add the new one and name the old one in replaces.',
       inputSchema: AddToCartInput,
       outputSchema: CartView,
       annotations: changes,

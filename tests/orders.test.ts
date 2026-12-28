@@ -75,6 +75,48 @@ describe('cart', () => {
     const greedy = await userWithCart(50);
     expect((await refusal(add(greedy, 'D0001'))).code).toBe('QUANTITY_LIMIT');
   });
+
+  describe('a swap', () => {
+    const neighbour = pick((d) => d.restaurant_id === 'R001' && d.id !== 'D0001').id;
+    const elsewhere = pick((d) => d.restaurant_id !== 'R001');
+    const inCart = async (user: User) => (await viewCart(world.ctx, user)).items.map((item) => item.dish_id);
+
+    it('puts the new dish in and takes the old one out, in one step', async () => {
+      const cart = await add(await userWithCart(), neighbour, { quantity: 2, replaces: 'd0001' });
+      expect(cart.items).toMatchObject([{ dish_id: neighbour, quantity: 2 }]);
+    });
+
+    it('leaves the cart as it was when it is refused', async () => {
+      const user = await world.user({ allergens: ['peanut'] });
+      await add(user, 'D0001');
+      const peanut = pick((d) => d.restaurant_id === 'R001' && d.allergens.includes('peanut')).id;
+      expect((await refusal(add(user, peanut, { replaces: 'D0001' }))).code).toBe('ALLERGEN_CONFLICT');
+      const byName = await refusal(add(user, neighbour, { replaces: 'the dosa' }));
+      expect(byName).toMatchObject({ code: 'NOT_IN_CART', message: expect.stringContaining('dish_id') });
+      expect((await refusal(add(user, neighbour, { replaces: elsewhere.id }))).code).toBe('NOT_IN_CART');
+      expect(await inCart(user)).toEqual(['D0001']);
+    });
+
+    it('can go to another restaurant, but not with a dish left behind', async () => {
+      const user = await userWithCart();
+      await add(user, neighbour);
+      expect((await refusal(add(user, elsewhere.id, { replaces: 'D0001' }))).code).toBe('DIFFERENT_RESTAURANT');
+      expect(await inCart(user)).toEqual(['D0001', neighbour]);
+
+      const cart = await add(await userWithCart(), elsewhere.id, { replaces: 'D0001' });
+      expect(cart.items.map((item) => item.dish_id)).toEqual([elsewhere.id]);
+      expect(cart.restaurant?.restaurant_id).toBe(elsewhere.restaurant_id);
+    });
+
+    it('of a dish for itself, or together with a removal, is not one', async () => {
+      const user = await userWithCart();
+      await add(user, neighbour);
+      const twice = await add(user, 'D0001', { quantity: 2, mode: 'set', replaces: 'D0001' });
+      expect(twice.items).toMatchObject([{ dish_id: 'D0001', quantity: 2 }, { dish_id: neighbour }]);
+      await add(user, 'D0001', { quantity: 0, replaces: neighbour });
+      expect(await inCart(user)).toEqual([neighbour]);
+    });
+  });
 });
 
 describe('confirmation', () => {

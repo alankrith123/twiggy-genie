@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { jsonSchema } from 'ai';
 import { desc } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { inWords } from '../src/server/agent/results';
 import { forModel } from '../src/server/agent/tools';
 import { confirmations } from '../src/server/db/schema';
@@ -55,6 +56,36 @@ describe('a normal order', () => {
 });
 
 describe('slips in tool calls', () => {
+  it('runs several calls of one step in the order the model wrote them', async () => {
+    const other = pick((dish) => dish.restaurant_id === 'R001' && dish.id !== 'D0001').id;
+    const chat = await talk([
+      ...ORDER_DOSA,
+      {
+        together: [
+          { tool: 'add_to_cart', input: { dish_id: 'D0001', quantity: 0 } },
+          { tool: 'add_to_cart', input: { dish_id: other } },
+          { tool: 'preview_order' },
+        ],
+      },
+      { text: 'Swapped. Shall I place this order?' },
+      placeApproved,
+      { text: 'Ordered!' },
+    ]);
+    await chat.say('a mysore masala dosa please');
+
+    // The first one is slow, so at the same time as the others it would come last.
+    const { fetch } = globalThis;
+    const slowly = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(init?.body).includes('"quantity":0')) await sleep(150);
+      return fetch(url, init);
+    });
+    onTestFinished(() => slowly.mockRestore());
+    const { calls } = await chat.say('swap it for something else');
+    expect(calls.at(-1).output.structuredContent.items).toMatchObject([{ dish_id: other }]);
+    await chat.say('yes');
+    expect(await chat.orders()).toMatchObject([{ items: [{ dish_id: other }] }]);
+  });
+
   it('gives the model a schema that allows what it really writes, because Groq refuses anything else', async () => {
     const chat = await talk([{ text: 'Hi!' }]);
     await chat.say('hi');
@@ -62,6 +93,7 @@ describe('slips in tool calls', () => {
     expect(search.properties.max_price.type).toEqual(['number', 'string', 'null']);
     expect(search.properties.exclude_allergens).toMatchObject({ type: ['array', 'string', 'null'], items: { type: 'string' } });
     expect(add.properties.mode).toEqual({ type: ['string', 'null'], description: 'add or set' });
+    expect(add.properties.replaces.description).toContain('swap');
     expect(add.properties.dish_id.type).toBe('string');
     expect(add.required).toEqual(['dish_id']);
     expect(place).toMatchObject({ required: ['confirmation_id'], properties: { confirmation_id: { type: 'string' } } });
@@ -320,39 +352,6 @@ describe('when the model misbehaves, the code still stops it', () => {
     expect((await chat.say('where is it?')).calls[0].state).toBe('output-denied');
     expect((await chat.say('cancel my order')).calls[0].state).toBe('output-available');
     expect((await chat.orders())[0].status).toBe('CANCELLED');
-  });
-
-  it('cannot name a price that is in nothing it was given', async () => {
-    const chat = await talk(
-      [
-        { text: 'No prawn curry with your allergy. How about a chicken curry (₹240) or a veg biryani (₹1,180)?' },
-        { tool: 'search_restaurants', input: { query: 'prawn curry' } },
-        { text: 'Prawn curry has shellfish in it.' },
-      ],
-      { city: 'Chennai', allergens: ['shellfish'] },
-    );
-    const reply = await chat.say('I want prawn curry');
-    expect(reply.words).toBe('Prawn curry has shellfish in it.');
-    expect(reply.raw).not.toContain('chicken curry');
-    // ₹240 is in Genie's own instructions, as an example.
-    expect(chat.model.seen[1]!.prompt).toContain('it named ₹240, ₹1,180, which is in nothing you were given.');
-    // The thrown away try is counted too: it took time and tokens.
-    expect(reply.metadata).toMatchObject({ steps: 3, input_tokens: 3000, cached_tokens: 1800, output_tokens: 150 });
-  });
-
-  it('may name a sum it worked out, after a second thought', async () => {
-    const chat = await talk([...ORDER_DOSA, { text: 'Three are ₹1,029.' }, { text: 'Yes, three are ₹1,029.' }]);
-    await chat.say('a mysore masala dosa please');
-    expect((await chat.say('how much are three?')).words).toBe('Yes, three are ₹1,029.');
-  });
-
-  it('cannot stop without a word, neither after a yes nor after a tool call', async () => {
-    const chat = await talk([...ORDER_DOSA, { text: '' }, placeApproved, { text: ' ' }, { text: 'Ordered!' }]);
-    await chat.say('a mysore masala dosa please');
-    const reply = await chat.say('yes');
-    expect(reply.words).toBe('Ordered!');
-    expect(reply.metadata.steps).toBe(4);
-    expect(await chat.orders()).toHaveLength(1);
   });
 
   it('cannot loop forever: the last step must be words', async () => {

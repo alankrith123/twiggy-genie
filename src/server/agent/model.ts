@@ -137,8 +137,8 @@ export class BusyError extends Error {
 const USUAL_WAIT_S = 5;
 /** For one that fails in another way. Asking it too early costs no more than one quick error. */
 const LEFT_ALONE_S = 60;
-/** A backup that takes longer than this for one step counts as broken. */
-const BACKUP_LIMIT_MS = 30_000;
+/** For one step of a backup. In our trial a whole reply, of up to four steps, took 22 seconds at most. */
+const BACKUP_LIMIT_MS = 20_000;
 
 /**
  * What to do when a model says "too many requests": ask the next one at once. Only when all of them are
@@ -202,14 +202,21 @@ export function reasonOf(error: unknown): string {
 
 /**
  * Reads the whole step before passing it on, so that an error in the middle of it counts as well. That gets
- * one more try, because models sometimes write a tool call that does not parse.
+ * one more try, because models sometimes write a tool call that does not parse. So does a step that takes
+ * too long: in our trial one of about 250 never came back.
  */
 async function askBackup(model: Model, request: Request, again = true): Promise<Reply> {
   const limit = AbortSignal.timeout(BACKUP_LIMIT_MS);
   const abortSignal = request.abortSignal ? AbortSignal.any([request.abortSignal, limit]) : limit;
-  const reply = await model.doStream({ ...request, abortSignal });
   const parts: Part[] = [];
-  for await (const part of reply.stream) parts.push(part);
+  let reply: Reply;
+  try {
+    reply = await model.doStream({ ...request, abortSignal });
+    for await (const part of reply.stream) parts.push(part);
+  } catch (error) {
+    if (again && limit.aborted) return askBackup(model, request, false);
+    throw error;
+  }
   const failure = parts.find((part) => part.type === 'error');
   if (failure && again) return askBackup(model, request, false);
   if (failure) throw failure.error;

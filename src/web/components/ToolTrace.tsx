@@ -97,8 +97,13 @@ const WORDING: Record<string, Wording> = {
     busy: 'Changing the cart',
     done(input, cart: CartView) {
       const line = cart.items.find((item) => item.dish_id === String(input.dish_id).toUpperCase());
+      const dish = line && `${line.quantity} × ${line.name}`;
       return {
-        title: line ? `Put ${line.quantity} × ${line.name} in the cart` : 'Took a dish out of the cart',
+        title: !dish
+          ? 'Took a dish out of the cart'
+          : input.replaces
+            ? `Swapped a dish for ${dish}`
+            : `Put ${dish} in the cart`,
         outcome: `total ${rupees(cart.total)}`,
       };
     },

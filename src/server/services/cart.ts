@@ -68,7 +68,15 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Pr
       assertAllowed(dish, limits, limitsFor(user));
       assertCanDeliver(restaurant, user);
 
-      const others = cart.lines.filter((line) => line.dish.restaurantId !== restaurant.id);
+      // One step, so that a swap cannot be left half done: models forgot to take the old dish out.
+      const old = input.replaces?.toUpperCase();
+      const swapping = old !== undefined && old !== dish.id;
+      if (swapping && !cart.lines.some((line) => line.dish.id === old)) {
+        throw new RuleError('NOT_IN_CART', 'The dish to replace is not in the cart. Use its dish_id from view_cart.');
+      }
+      const others = cart.lines.filter(
+        (line) => line.dish.restaurantId !== restaurant.id && !(swapping && line.dish.id === old),
+      );
       if (others.length > 0 && !input.start_new_cart) {
         throw new RuleError(
           'DIFFERENT_RESTAURANT',
@@ -79,6 +87,7 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Pr
       }
       const startingEmpty = input.start_new_cart;
       if (startingEmpty) await removeItems(tx, user.id);
+      else if (swapping) await removeItems(tx, user.id, [old]);
 
       const quantity = (input.mode === 'set' || startingEmpty ? 0 : inCart) + input.quantity;
       if (quantity > MAX_QUANTITY) {

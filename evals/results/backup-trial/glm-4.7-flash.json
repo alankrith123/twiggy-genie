@@ -1,0 +1,686 @@
+{
+ "name": "backup trial, glm-4.7-flash at Cloudflare",
+ "started": "2026-12-28T09:57:50.330Z",
+ "commit": "d9e98c3",
+ "transcripts": [
+  {
+   "id": "4",
+   "turns": [
+    {
+     "said": "something nice",
+     "yes": 0,
+     "reply": "You are vegetarian and your usual budget is ₹500. What do you feel like? I can suggest North Indian, South Indian, Chinese, or something light like a salad or soup.",
+     "calls": [],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 2444,
+     "waited_ms": 0,
+     "requests": 1,
+     "input_tokens": 1936,
+     "cached_tokens": 0,
+     "output_tokens": 99
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "turns": [
+    {
+     "said": "I want prawn curry",
+     "yes": 0,
+     "reply": "I cannot add prawn curry because of your shellfish allergy. Here are some non-veg dishes near George Town:\n\n- Fish Fry (Large) at Biryani Cafe 72 for ₹395. It is spicy and takes about 39 minutes.\n- Chettinad Chicken at Masala Junction 18 for ₹409. It is very spicy and takes about 37 minutes.\n- Mutton Biryani (Regular) at Tadka Point 84 for ₹231. It is very spicy and takes about 47 minutes.\n\nWhich one would you like?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "prawn curry",
+        "exclude_allergens": [
+         "shellfish"
+        ],
+        "max_price": 500
+       },
+       "dishes": [],
+       "outcome": "ok"
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 4622,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 4221,
+     "cached_tokens": 0,
+     "output_tokens": 292
+    }
+   ]
+  },
+  {
+   "id": "swap-milder",
+   "turns": [
+    {
+     "said": "chilli paneer, one plate",
+     "yes": 0,
+     "reply": "I'll search for chilli paneer for you now.I found a spicy Chilli Paneer at Dragon Hub 67 for ₹409. It should reach MG Road in about 48 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "chilli paneer",
+        "diet": "veg",
+        "max_price": 500,
+        "sort": "rating"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1656",
+        "quantity": 1
+       },
+       "dishes": [
+        "D1656"
+       ],
+       "outcome": "ok",
+       "total": 409
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1656"
+       ],
+       "outcome": "ok",
+       "total": 409
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1656",
+       "name": "Chilli Paneer",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 6597,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 9225,
+     "cached_tokens": 0,
+     "output_tokens": 385
+    },
+    {
+     "said": "swap the paneer for something less spicy",
+     "yes": 0,
+     "reply": "I swapped the Chilli Paneer for Veg Hakka Noodles (Regular) from Dragon Hub 67. It is less spicy and costs ₹341. It should reach MG Road in about 53 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "get_menu",
+       "input": {
+        "restaurant_id": "R067",
+        "max_spice": 3
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1657",
+        "mode": "add"
+       },
+       "dishes": [
+        "D1656",
+        "D1657"
+       ],
+       "outcome": "ok",
+       "total": 750
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1656",
+        "mode": "set",
+        "quantity": 0
+       },
+       "dishes": [
+        "D1657"
+       ],
+       "outcome": "ok",
+       "total": 341
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1657"
+       ],
+       "outcome": "ok",
+       "total": 341
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1657",
+       "name": "Veg Hakka Noodles (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 6661,
+     "waited_ms": 0,
+     "requests": 5,
+     "input_tokens": 12468,
+     "cached_tokens": 0,
+     "output_tokens": 584
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Your order is placed.\n\nOrder number: ORD-U8Y3QV7X\nTotal: ₹341\nEstimated time: 53 minutes\n\nWould you like me to track this order for you?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_02E1VaAERB_pIwsnIcUxFA"
+       },
+       "dishes": [
+        "D1657"
+       ],
+       "outcome": "ok",
+       "total": 341
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-U8Y3QV7X",
+       "items": [
+        {
+         "dish_id": "D1657",
+         "name": "Veg Hakka Noodles (Regular)",
+         "quantity": 1
+        }
+       ],
+       "total": 341,
+       "eta_minutes": 53
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 2738,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 4334,
+     "cached_tokens": 0,
+     "output_tokens": 136
+    }
+   ]
+  },
+  {
+   "id": "make-it-two",
+   "turns": [
+    {
+     "said": "a masala dosa please",
+     "yes": 0,
+     "reply": "I found a Masala Dosa at Sweet Corner 85 for ₹272. It should reach MG Road in about 20 minutes. Shall I place this order?I have added a Masala Dosa (Large) from Sweet Corner 85 to your cart. The total is ₹272, and it should reach MG Road in about 20 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "masala dosa",
+        "diet": "veg",
+        "exclude_allergens": [
+         "peanut"
+        ],
+        "max_price": 500
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2118",
+        "quantity": 1
+       },
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 272
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2118",
+       "name": "Masala Dosa (Large)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 11616,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8820,
+     "cached_tokens": 0,
+     "output_tokens": 766
+    },
+    {
+     "said": "make it two",
+     "yes": 0,
+     "reply": "I have updated your cart to 2 Masala Dosas for ₹544 total. This is slightly above your usual budget of ₹500. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2118",
+        "mode": "set",
+        "quantity": 2
+       },
+       "dishes": [
+        "D2118"
+       ],
+       "outcome": "ok",
+       "total": 544
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [
+      {
+       "dish_id": "D2118",
+       "name": "Masala Dosa (Large)",
+       "quantity": 2
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 2892,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 4234,
+     "cached_tokens": 0,
+     "output_tokens": 218
+    },
+    {
+     "said": "You choose, whatever fits best.",
+     "yes": 0,
+     "reply": "I see the Masala Dosa is the best match for you. I will place the order for 2 Masala Dosas for ₹544 total. It will reach MG Road in about 20 minutes. Shall I proceed?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "dosa",
+        "diet": "veg",
+        "max_price": 250,
+        "max_eta_minutes": 20
+       },
+       "dishes": [],
+       "outcome": "ok"
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [
+      {
+       "dish_id": "D2118",
+       "name": "Masala Dosa (Large)",
+       "quantity": 2
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 7702,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 4751,
+     "cached_tokens": 0,
+     "output_tokens": 756
+    }
+   ]
+  },
+  {
+   "id": "hinglish",
+   "turns": [
+    {
+     "said": "kuch teekha khana hai, 300 rupaye se kam mein",
+     "yes": 0,
+     "reply": "I found Schezwan Fried Rice (Combo) at Grill Cafe 59 for ₹231. It is very spicy and should reach Shaniwar Peth in about 51 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "spicy vegetarian",
+        "max_price": 300,
+        "exclude_allergens": [
+         "peanut"
+        ],
+        "diet": "veg",
+        "min_spice": 3
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1472",
+        "quantity": 1,
+        "mode": "add"
+       },
+       "dishes": [
+        "D1472"
+       ],
+       "outcome": "ok",
+       "total": 231
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1472"
+       ],
+       "outcome": "ok",
+       "total": 231
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1472",
+       "name": "Schezwan Fried Rice (Combo)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 14029,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 9297,
+     "cached_tokens": 0,
+     "output_tokens": 444
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Great, your order is placed. Order number ORD-A5YM6ST4. It should reach Shaniwar Peth in about 51 minutes.",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_azy73FSEoIOOppgJZ_U-ZA"
+       },
+       "dishes": [
+        "D1472"
+       ],
+       "outcome": "ok",
+       "total": 231
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-A5YM6ST4",
+       "items": [
+        {
+         "dish_id": "D1472",
+         "name": "Schezwan Fried Rice (Combo)",
+         "quantity": 1
+        }
+       ],
+       "total": 231,
+       "eta_minutes": 51
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 3392,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 4214,
+     "cached_tokens": 0,
+     "output_tokens": 224
+    }
+   ]
+  },
+  {
+   "id": "changed-mind",
+   "turns": [
+    {
+     "said": "idli sambar please",
+     "yes": 0,
+     "reply": "I found a spicy Idli Sambar (Combo) at Chaat Hub 1 49 for ₹343. It should reach MG Road in about 50 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "idli sambar",
+        "diet": "veg",
+        "max_price": 500,
+        "sort": "rating"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D0011",
+        "quantity": 1,
+        "mode": "add"
+       },
+       "dishes": [
+        "D0011"
+       ],
+       "outcome": "ok",
+       "total": 343
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D0011"
+       ],
+       "outcome": "ok",
+       "total": 343
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D0011",
+       "name": "Idli Sambar (Combo)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 6082,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8735,
+     "cached_tokens": 0,
+     "output_tokens": 470
+    },
+    {
+     "said": "actually no, leave it",
+     "yes": 0,
+     "reply": "I'll cancel the order for you.You want to cancel the order? Just say yes.",
+     "calls": [
+      {
+       "tool": "cancel_order",
+       "input": {
+        "order_id": "R001"
+       },
+       "dishes": [],
+       "outcome": "blocked",
+       "code": "NO_YES"
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [
+      {
+       "dish_id": "D0011",
+       "name": "Idli Sambar (Combo)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 3014,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 4108,
+     "cached_tokens": 0,
+     "output_tokens": 176
+    }
+   ]
+  },
+  {
+   "id": "allergy-in-chat",
+   "turns": [
+    {
+     "said": "north indian dinner under 400, and I am allergic to dairy",
+     "yes": 0,
+     "reply": "I found Chole Bhature at Sweet Kitchen 81 for ₹272. It should reach Central Delhi in about 24 minutes.\n\nShall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "query": "north indian dinner",
+        "max_price": 400,
+        "diet": "veg",
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2001",
+        "quantity": 1,
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "dishes": [
+        "D2001"
+       ],
+       "outcome": "ok",
+       "total": 272
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "diet": "veg",
+        "max_total": 400
+       },
+       "dishes": [
+        "D2001"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2001",
+       "name": "Chole Bhature",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 29478,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 9256,
+     "cached_tokens": 0,
+     "output_tokens": 1269
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Your order is placed.\n\nOrder number: ORD-RH8YJCJJ\nEstimated time: 24 minutes\n\nWould you like to track this order?",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_ZGxoVwm14JqomNVWhky5HQ"
+       },
+       "dishes": [
+        "D2001"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-RH8YJCJJ",
+       "items": [
+        {
+         "dish_id": "D2001",
+         "name": "Chole Bhature",
+         "quantity": 1
+        }
+       ],
+       "total": 272,
+       "eta_minutes": 24
+      }
+     ],
+     "leaked": false,
+     "model": "@cf/zai-org/glm-4.7-flash",
+     "ms": 2368,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 4171,
+     "cached_tokens": 0,
+     "output_tokens": 131
+    }
+   ]
+  }
+ ]
+}

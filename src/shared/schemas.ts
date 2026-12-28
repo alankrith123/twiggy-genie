@@ -342,6 +342,11 @@ export const AddToCartInput = lenient(
       .describe(
         '"add" adds to what is already there. "set" makes the quantity exactly this: use it for "make it two".',
       ),
+    replaces: z
+      .string()
+      .trim()
+      .optional()
+      .describe('For a swap: the dish_id in the cart that this dish takes the place of.'),
     start_new_cart: z
       .boolean()
       .default(false)
@@ -352,6 +357,8 @@ export const AddToCartInput = lenient(
     tidyLimits(input);
     rename(input, ['id', 'item_id'], 'dish_id');
     rename(input, ['qty', 'count'], 'quantity');
+    // Some assistants fill in every field. An ordinary order must not fail over one that is only for swaps.
+    if (/^(null|none|n\/a|)$/i.test(String(input.replaces ?? '').trim())) delete input.replaces;
   },
 );
 export type AddToCartInput = z.infer<typeof AddToCartInput>;

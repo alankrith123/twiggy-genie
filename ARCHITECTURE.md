@@ -87,6 +87,12 @@ The first eval run showed two more habits. Asked for a dish the user is allergic
 
 An assistant we did not write showed one more. Claude passed the user's usual budget on as `max_total`, which is meant for a price the user names. So "make it two" was refused, although nobody had set a limit. The description of `max_total` and the server's instructions now tell the two apart.
 
+Trying models for a backup showed three more mistakes, each in a whole conversation:
+
+- **A swap stopped half way.** Asked to "swap the paneer for something less spicy", two models added a milder dish and left the paneer in, so the user would have paid for both. One of them was Genie's main model. A swap took two calls, and the second was forgotten. Now it takes one: `add_to_cart` has a field `replaces`, for Genie and for every other assistant.
+- **A preview showed the old cart.** One model sent "remove", "add" and "preview" in a single step, and they ran at the same time. The confirmation id did not fit the cart, so nothing wrong was ordered, but the user had to say yes twice. Now the calls of a step run one after the other, in the order the model wrote them.
+- **A question came without a preview.** After "make it two" a model changed the cart and asked "Shall I place this order?" at once. A yes could not have ordered anything. `check.ts` now sends that back too. And if a model names prices before it has seen a single dish, it has to look something up before it can answer.
+
 If the model fails after its work is done, for example when the free calls run out right after an order was placed, code writes the last words, in `src/server/agent/closing.ts`. Nobody should read "please try again" under a placed order.
 
 ## Signing in from Claude and other assistants
@@ -152,7 +158,7 @@ The owner makes a link in the cart. Friends who open it see the cart and the men
 - **The model calls `place_order`, and code decides if it may.** Letting code place the order would save two model calls per order, but the tool trace would no longer show the whole flow.
 - **Assistants register by themselves.** The newest MCP version prefers an id that is the address of a document about the assistant. Our server would then have to open addresses that strangers give it. The assistants we looked at still know the older way too.
 - **Yes detection is strict.** An unusual yes can be missed, and Genie then asks again. That is better than ordering by mistake.
-- **Free model plan.** One order takes about seven model calls, and the free plan allows 100 a day for each model. When the main model is out of calls, the same request goes at once to one of two smaller ones, in `src/server/agent/model.ts`. They are less tested, but the checks in code are the same for every model. If all three are busy, a model at a second provider can take over, also in the middle of an order. That is optional, and has not been tried with a real key yet. Without it, a reply waits up to 45 seconds and then says how long it will be. The provider can be changed in the settings.
+- **Free model plan.** One order takes about seven model calls, and the free plan allows 100 a day for each model. When the main model is out of calls, the same request goes at once to one of two smaller ones, in `src/server/agent/model.ts`. They are less tested, but the checks in code are the same for every model. If all three are busy, a model at a second provider takes over, also in the middle of an order. On the live app that is Gemma 4 26B at Cloudflare, which is free too and did best of the four we tried. It is slower, about eight seconds a reply. If it is busy as well, a reply waits up to 45 seconds and then says how long it will be. The provider can be changed in the settings.
 - **Search is plain word matching with a spelling list.** It is predictable and testable, but it won't understand an unusual description of a dish.
 
 ## Known limits

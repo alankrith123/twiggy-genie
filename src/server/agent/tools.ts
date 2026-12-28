@@ -56,11 +56,12 @@ const IN_SHORT: Record<string, { about: string; fields: Record<string, string> }
     fields: { restaurant_id: '', query: '', max_price: '', min_spice: '', max_spice: '' },
   },
   add_to_cart: {
-    about: 'Add a dish, change how many, or remove it with quantity 0.',
+    about: 'Add a dish, change how many, swap it, or remove it with quantity 0.',
     fields: {
       dish_id: '',
       quantity: '',
       mode: 'add or set',
+      replaces: 'Only for a swap: the dish_id to take out',
       start_new_cart: 'Empties the cart first. Only if the user agreed to that',
       exclude_allergens: '',
       diet: '',

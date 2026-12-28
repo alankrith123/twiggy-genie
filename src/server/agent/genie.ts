@@ -16,7 +16,7 @@ import { BUSY, readToolOutput, textOf, type GenieMessage } from '../../shared/ch
 import { askedToGoHigher, asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
 import { CartView } from '../../shared/schemas';
 import { checked } from './check';
-import { closingStep, type ToolResult } from './closing';
+import type { ToolResult } from './closing';
 import { BusyError, type ModelFactory } from './model';
 import { GENIE_PROMPT, aboutUser, describeContext } from './prompt';
 import { forModel } from './tools';
@@ -76,7 +76,7 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
       model: checked(
         turn.models((ms) => (waited += ms)),
         () => (requests += 1),
-        () => closingStep(results),
+        () => results,
       ),
       instructions: GENIE_PROMPT,
       messages: [
@@ -107,6 +107,8 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
         }
         return undefined;
       },
+      // Not every provider listens to "one tool call at a time", and a preview has to wait for the dish.
+      toolCallConcurrency: 1,
       stopWhen: isStepCount(MAX_STEPS),
       prepareStep: ({ stepNumber, steps }) => {
         results = steps.flatMap((step) => step.toolResults);
