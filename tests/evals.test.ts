@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { canBeMet, cases, fromIntentFile, type EvalCase } from '../evals/cases';
+import { LimitReached, newUser } from '../evals/client';
 import { rawDishes, rawRestaurant, type RawDish } from '../evals/dataset';
 import { judge } from '../evals/judge';
 import { judgeAll, summarise, toMarkdown } from '../evals/report';
 import type { Item, Turn } from '../evals/transcript';
+import { scriptedModel, type Script } from './helpers/model';
+import { startServer } from './helpers/server';
 
 /** The judge decides what the README says about Genie, so it is tested on conversations that went wrong. */
 
@@ -139,6 +142,28 @@ describe('asking and declining', () => {
     // Task 15 expects a confirmed order for chicken biryani, which no restaurant in Delhi sells.
     const reply = 'There is no chicken biryani in Delhi right now. Butter Chicken comes closest, shall I add it?';
     expect(verdict('15', [turn({ reply })])).toMatchObject({ pass: true, literal: false });
+  });
+});
+
+describe('a reply that fails', () => {
+  async function talk(...script: Script) {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const api = await startServer({ models: scriptedModel(script).factory });
+    onTestFinished(async () => {
+      log.mockRestore();
+      await api.close();
+    });
+    const say = await newUser(api.url, { diet: 'veg', allergens: [], city: 'Pune' });
+    return say('what is in my cart?');
+  }
+
+  it('stops the run if the model was never reached, because that says nothing about Genie', async () => {
+    await expect(talk({ fails: new Error('offline') })).rejects.toThrow(LimitReached);
+  });
+
+  it('counts if it breaks off half way', async () => {
+    const reply = await talk({ tool: 'view_cart' }, { fails: new Error('offline') });
+    expect(reply).toMatchObject({ reply: '', calls: [{ tool: 'view_cart', outcome: 'ok' }] });
   });
 });
 

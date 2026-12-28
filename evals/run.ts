@@ -62,7 +62,7 @@ async function runAll(): Promise<void> {
         printLine(next, transcript);
       } catch (error) {
         if (!(error instanceof LimitReached)) throw error;
-        if (queue.length > 0) console.log('\nThe model provider says it is enough for now. Run the same command later to go on.');
+        console.log(`\nStopped at task ${next.id}: "${error.message}" Run the same command later to go on.`);
         queue.length = 0;
       }
     }

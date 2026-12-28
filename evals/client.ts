@@ -49,6 +49,9 @@ export async function newUser(baseUrl: string, profile: Profile) {
     const answer = messages.at(-1)!;
     const calls = answer.parts.filter(isToolUIPart).map(toCall);
     const facts = answer.metadata ?? {};
+    // Nothing came back from the model at all, for example because this computer was offline for a moment.
+    // That says nothing about Genie, so the task is done again. A reply that breaks off half way does count.
+    if (failure && calls.length === 0) throw new LimitReached(failure);
     return {
       said,
       yes,
