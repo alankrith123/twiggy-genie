@@ -5,18 +5,22 @@ import { mcpRoute } from './mcp/route';
 import { accountRoutes } from './routes/account';
 import { chatRoutes } from './routes/chat';
 import { commerceRoutes } from './routes/commerce';
+import { voiceRoutes } from './routes/voice';
 import type { Ctx } from './services/context';
+import type { SpeechToText } from './speech';
 
 export interface AppOptions {
   ctx: Ctx;
   /** Null when no model key is set. Everything but the chat still works. */
   models?: ModelFactory | null;
+  /** Null when there is no Groq key. Typing still works. */
+  speech?: SpeechToText | null;
   production?: boolean;
   /** Serves the web app. Left out in tests. */
   web?: RequestHandler;
 }
 
-export function createApp({ ctx, models = null, production = false, web }: AppOptions): Express {
+export function createApp({ ctx, models = null, speech = null, production = false, web }: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
   // One proxy, the host's, sits in front in production. Needed for the caller's real address.
@@ -35,6 +39,7 @@ export function createApp({ ctx, models = null, production = false, web }: AppOp
     accountRoutes(ctx, { secureCookies: production }),
     commerceRoutes(ctx),
     chatRoutes(ctx, models),
+    voiceRoutes(ctx, speech),
     notFound,
   );
   if (web) app.use(web);

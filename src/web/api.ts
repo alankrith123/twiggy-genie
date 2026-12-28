@@ -31,10 +31,7 @@ async function request<T>(method: string, path: string, schema: z.ZodType<T>, bo
     response = await fetch(`/api${path}`, {
       method,
       signal: AbortSignal.timeout(GIVE_UP_AFTER_MS),
-      ...(body !== undefined && {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+      ...contentOf(body),
     });
   } catch (error) {
     if ((error as Error).name === 'TimeoutError') {
@@ -51,6 +48,13 @@ async function request<T>(method: string, path: string, schema: z.ZodType<T>, bo
     );
   }
   return schema.parse(data);
+}
+
+/** A recording goes as it is, anything else as JSON. */
+function contentOf(body: unknown): RequestInit {
+  if (body === undefined) return {};
+  if (body instanceof Blob) return { headers: { 'Content-Type': body.type }, body };
+  return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
 const Done = z.object({ ok: z.literal(true) });
@@ -72,6 +76,7 @@ export const api = {
   cancelOrder: (id: string) => request('POST', `/orders/${id}/cancel`, OrderView),
 
   chat: () => request('GET', '/chat', SavedChat),
+  voice: (recording: Blob) => request('POST', '/voice', z.object({ text: z.string() }), recording),
 
   tokens: () => request('GET', '/tokens', z.array(TokenView)),
   createToken: (label: string) => request('POST', '/tokens', TokenView.extend({ token: z.string() }), { label }),

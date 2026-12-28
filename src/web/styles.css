@@ -551,7 +551,7 @@ select {
 
 .chat {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   min-height: 0;
 }
 
@@ -694,6 +694,7 @@ select {
   outline: 0;
 }
 
+.mic,
 .send {
   display: grid;
   place-items: center;
@@ -704,6 +705,34 @@ select {
   background: var(--leaf);
   border: 0;
   border-radius: 13px;
+}
+
+.mic {
+  color: var(--leaf);
+  background: none;
+}
+
+.mic:not(:disabled):hover {
+  background: var(--leaf-soft);
+}
+
+/* The ring grows with the voice, so it is plain that something is heard. */
+.mic.listening,
+.mic.listening:hover {
+  color: var(--on-leaf);
+  background: var(--chili);
+  box-shadow: 0 0 0 calc(2px + var(--level) * 8px) var(--chili-soft);
+}
+
+.voice-line {
+  width: min(100% - 2rem, 720px);
+  margin: 0 auto;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.voice-line:not(:empty) {
+  margin-bottom: 0.5rem;
 }
 
 /* ---------------------------------------------------------------- what Genie did */

@@ -100,6 +100,17 @@ Vercel serves the built pages. Everything else is one function: `api/index.js` r
 
 Rate limits are counted in each copy, so they are looser on Vercel than on one server.
 
+## Voice
+
+The page records, Groq's Whisper writes down the words, and the page sends them through the chat like typed ones. So a spoken yes meets the same check as a typed one, and there is no second way to an order. The recording is not stored or logged. The browser reads the reply aloud.
+
+Whisper makes up words when nobody speaks, and one of them could be a yes. What stops that:
+
+- **The page listens for speech first** (`src/web/voice.ts`). Silence and key presses are never sent.
+- **The server uses Whisper's own doubts** (`src/server/speech.ts`). In our test clips, silence and a fan scored 0.88 or more for "no speech", and real speech 0.19 or less. If one part is unclear, nothing is taken, because that part may be the "no peanuts".
+- **The hint holds no yes.** Whisper gets a line of Hinglish, so that it writes "moongfali" in a way our allergy check can read. On silence it repeated that line word for word. So the line has no word that means yes, and an echo of it is refused.
+- **Only the full model is used.** The faster one gave 0 for "no speech" every time, even for silence.
+
 ## How it is tested
 
 - **Tests** run on a real, temporary Postgres, because the double-order checks mean nothing on a database that handles one request at a time. A scripted model plays a badly behaved AI, to show that the code still stops it.
@@ -117,4 +128,5 @@ Rate limits are counted in each copy, so they are looser on Vercel than on one s
 
 - With an outside assistant, the server can require a second confirmation above ₹2,000, but it cannot see whether a person or the assistant gave it.
 - Allergies outside the seven in the dataset can only be matched by dish name. The user is warned about this.
+- Voice is for English and Hinglish. A very short Hinglish yes, such as "haan ji" alone, can be written down wrongly, and Genie then asks again. The free plan allows 100 recordings a day.
 - Tokens for assistants are pasted in by hand. There is no OAuth sign-in yet, so ChatGPT cannot connect with one.

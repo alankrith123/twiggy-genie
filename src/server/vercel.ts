@@ -6,6 +6,6 @@ import { start } from './start';
  * each request, and it serves no pages, because Vercel does that. It runs no simulator, because Vercel
  * pauses the app when nobody is waiting for it. The settings are in vercel.json.
  */
-const { ctx, models } = await start({ simulator: false });
+const { ctx, models, speech } = await start({ simulator: false });
 
-export default createApp({ ctx, models, production: true });
+export default createApp({ ctx, models, speech, production: true });

@@ -1,11 +1,12 @@
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { textOf, type GenieMessage } from '../../shared/chat';
 import { rupees } from '../../shared/domain';
 import type { ProfileView } from '../../shared/schemas';
 import { api, messageOf } from '../api';
 import { useShop, type Shop } from '../useShop';
+import { useReading } from '../useVoice';
 import { CartPanel } from './CartPanel';
 import { Chat } from './Chat';
 import { ConnectDialog } from './ConnectDialog';
@@ -86,20 +87,29 @@ const transport = new DefaultChatTransport<GenieMessage>({
 
 function Conversation({ start, me, shop }: { start: Conversation; me: ProfileView; shop: Shop }) {
   const [cartOpen, setCartOpen] = useState(false);
+  const { reading, read, stop } = useReading();
+  /** A spoken message gets a spoken answer. */
+  const spoke = useRef(false);
   const { messages, sendMessage, status, error } = useChat<GenieMessage>({
     id: start.id,
     messages: start.messages,
     transport,
     throttle: 40,
+    onFinish: ({ message, isError }) => {
+      if (!spoke.current || isError) return;
+      read(message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('\n'));
+    },
   });
   const busy = status === 'submitted' || status === 'streaming';
 
   const say = useCallback(
-    (text: string) => {
+    (text: string, spoken = false) => {
+      spoke.current = spoken;
+      stop();
       setCartOpen(false);
       void sendMessage({ text });
     },
-    [sendMessage],
+    [sendMessage, stop],
   );
   const lastSaid = messages.findLast((message) => message.role === 'user');
   const count = shop.cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
@@ -112,8 +122,10 @@ function Conversation({ start, me, shop }: { start: Conversation; me: ProfileVie
         messages={messages}
         busy={busy}
         error={error ? readable(error) : null}
+        reading={reading}
+        onStopReading={stop}
         onSay={say}
-        onRetry={() => lastSaid && say(textOf(lastSaid))}
+        onRetry={() => lastSaid && say(textOf(lastSaid), spoke.current)}
       />
       <button className="cart-bar" onClick={() => setCartOpen(true)}>
         <Icon name="bag" />

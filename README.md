@@ -43,7 +43,7 @@ cp .env.example .env    # then fill in DATABASE_URL and GROQ_API_KEY
 npm run dev             # http://localhost:3000
 ```
 
-The first start creates the tables and loads the dataset. Without `GROQ_API_KEY` everything works except the chat.
+The first start creates the tables and loads the dataset. Without `GROQ_API_KEY` everything works except the chat and voice.
 
 | Command | What it does |
 |---|---|
@@ -59,7 +59,7 @@ The first start creates the tables and loads the dataset. Without `GROQ_API_KEY`
 | Name | Needed | Meaning |
 |---|---|---|
 | `DATABASE_URL` | yes | Postgres connection string |
-| `GROQ_API_KEY` | for the chat | Key from console.groq.com |
+| `GROQ_API_KEY` | for the chat and voice | Key from console.groq.com |
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | no | Use another OpenAI-compatible provider |
 | `LLM_RESERVE_MODELS` | no | Models that answer when `LLM_MODEL` has no calls left. On Groq the default is `openai/gpt-oss-20b,qwen/qwen3.8-27b`. `none` turns this off |
 | `LLM_LONGEST_WAIT_S` | no | The longest one reply may wait for a free model, in seconds. Default 45 |
@@ -87,7 +87,8 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `pre
 | Live order tracking and a cart that updates live | Done |
 | Hinglish | Partly: Genie answers in it, and "haan, kar do" counts as a yes |
 | Memory of past orders: "my usual" works in the chat, on the start page and in any assistant | Done |
-| Voice, group orders, weather suggestions | Not built |
+| Voice: say your order or your yes, and Genie reads the answer aloud | Done. Tested in English and Hinglish, with speech made on a computer |
+| Group orders, suggestions by weather | Not built |
 
 ## Eval results
 

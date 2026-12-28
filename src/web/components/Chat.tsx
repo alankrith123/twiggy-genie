@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { GenieMessage } from '../../shared/chat';
 import { pendingConfirmation } from '../../shared/consent';
 import type { ProfileView, UsualOrder } from '../../shared/schemas';
 import { api } from '../api';
 import { usualIdea } from '../format';
 import type { Shop } from '../useShop';
+import { useListening } from '../useVoice';
 import { Message } from './Message';
 import { Icon } from './ui';
 
@@ -14,11 +15,14 @@ interface Props {
   messages: GenieMessage[];
   busy: boolean;
   error: string | null;
-  onSay(text: string): void;
+  /** Genie's reply is being read aloud. */
+  reading: boolean;
+  onStopReading(): void;
+  onSay(text: string, spoken?: boolean): void;
   onRetry(): void;
 }
 
-export function Chat({ me, shop, messages, busy, error, onSay, onRetry }: Props) {
+export function Chat({ me, shop, messages, busy, error, reading, onStopReading, onSay, onRetry }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   // The same rule the server applies, so the button is only there when a yes would count.
@@ -69,9 +73,12 @@ export function Chat({ me, shop, messages, busy, error, onSay, onRetry }: Props)
       </div>
       <Composer
         busy={busy}
-        onSend={(text) => {
+        asked={pending !== undefined}
+        reading={reading}
+        onStopReading={onStopReading}
+        onSend={(text, spoken) => {
           atEnd.current = true;
-          onSay(text);
+          onSay(text, spoken);
         }}
       />
     </section>
@@ -83,9 +90,23 @@ function isSpeaking(message: GenieMessage | undefined): boolean {
   return message?.role === 'assistant' && message.parts.at(-1)?.type === 'text';
 }
 
-function Composer({ busy, onSend }: { busy: boolean; onSend(text: string): void }) {
+interface ComposerProps {
+  busy: boolean;
+  /** Genie has shown an order and waits for a yes. */
+  asked: boolean;
+  reading: boolean;
+  onStopReading(): void;
+  onSend(text: string, spoken?: boolean): void;
+}
+
+function Composer({ busy, asked, reading, onStopReading, onSend }: ComposerProps) {
   const [text, setText] = useState('');
   const ready = !busy && text.trim() !== '';
+  const { state, level, problem, tap, cancel } = useListening((words) => onSend(words, true));
+  // Something was sent in another way, such as with the yes button, so what is being said comes too late.
+  useEffect(() => {
+    if (busy) cancel();
+  }, [busy, cancel]);
 
   function send() {
     if (!ready) return;
@@ -94,32 +115,65 @@ function Composer({ busy, onSend }: { busy: boolean; onSend(text: string): void 
   }
 
   return (
-    <form
-      className="composer"
-      onSubmit={(event) => {
-        event.preventDefault();
-        send();
-      }}
-    >
-      <textarea
-        rows={1}
-        maxLength={1000}
-        autoFocus
-        aria-label="Message to Genie"
-        placeholder="What do you feel like eating?"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          // While typing in an Indian language, Enter may only be picking a word.
-          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    <>
+      <p className="voice-line" role="status">
+        {state === 'listening' && (
+          // Shown, but not announced: a screen reader would talk into the recording, and say this very yes.
+          <span aria-hidden="true">
+            {asked ? 'Listening. Say “yes, place the order”, or what to change.' : 'Listening. Tap again when you are done.'}
+          </span>
+        )}
+        {state === 'writing' && 'Writing down what you said…'}
+        {state === 'off' && problem}
+        {reading && (
+          <>
+            Reading the reply aloud.{' '}
+            <button className="link" onClick={onStopReading}>
+              Stop
+            </button>
+          </>
+        )}
+      </p>
+      <form
+        className="composer"
+        onSubmit={(event) => {
           event.preventDefault();
           send();
         }}
-      />
-      <button className="send" aria-label="Send" disabled={!ready}>
-        <Icon name="send" />
-      </button>
-    </form>
+      >
+        <textarea
+          rows={1}
+          maxLength={1000}
+          autoFocus
+          aria-label="Message to Genie"
+          placeholder="What do you feel like eating?"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            // While typing in an Indian language, Enter may only be picking a word.
+            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            send();
+          }}
+        />
+        <button
+          type="button"
+          className={`mic ${state}`}
+          style={{ '--level': Math.min(1, level * 6) } as CSSProperties}
+          aria-label={state === 'listening' ? 'Stop and send' : 'Speak to Genie'}
+          disabled={busy || state === 'writing'}
+          onClick={() => {
+            onStopReading();
+            tap();
+          }}
+        >
+          <Icon name={state === 'listening' ? 'stop' : 'mic'} />
+        </button>
+        <button className="send" aria-label="Send" disabled={!ready}>
+          <Icon name="send" />
+        </button>
+      </form>
+    </>
   );
 }
 
@@ -138,7 +192,7 @@ function Welcome({ name, onSay }: { name: string; onSay(text: string): void }) {
     <div className="welcome">
       <h1>Hi {name.split(' ')[0]}, what do you feel like?</h1>
       <p className="muted">
-        Say it any way you like, in English or Hinglish. Genie shows you the order first and buys nothing until you say
+        Type it or say it, in English or Hinglish. Genie shows you the order first and buys nothing until you say
         yes.
       </p>
       <div className="suggestions">

@@ -74,11 +74,18 @@ function isSameOrigin(req: Request): boolean {
 
 // ---------------------------------------------------------------- limits, headers, errors
 
-export function limitRequests(options: { perMinutes: number; max: number; failuresOnly?: boolean }) {
+/** Counts by address, or by account once requireUser has run. */
+export function limitRequests(options: {
+  perMinutes: number;
+  max: number;
+  failuresOnly?: boolean;
+  by?: 'address' | 'user';
+}) {
   return rateLimit({
     windowMs: options.perMinutes * 60_000,
     limit: options.max,
     skipSuccessfulRequests: options.failuresOnly ?? false,
+    ...(options.by === 'user' && { keyGenerator: (_req: Request, res: Response) => authOf(res).user.id }),
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { error: 'TOO_MANY_REQUESTS', message: 'Too many requests. Wait a little and try again.' },

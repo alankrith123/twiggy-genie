@@ -6,6 +6,7 @@ import { DEMO_PACE, type Ctx } from './services/context';
 import { EventBus } from './services/events';
 import { startSimulator } from './services/lifecycle';
 import { deleteOldEvalUsers } from './services/users';
+import { groqSpeech } from './speech';
 
 /**
  * What the app needs before its first request, on any host. The simulator needs a host that keeps
@@ -26,6 +27,7 @@ export async function start({ simulator: withSimulator }: { simulator: boolean }
   return {
     ctx,
     models,
+    speech: env.GROQ_API_KEY ? groqSpeech(env.GROQ_API_KEY) : null,
     async stop() {
       simulator?.stop();
       await database.close();

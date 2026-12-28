@@ -37,6 +37,7 @@ const ICONS = {
   close: 'M6 6l12 12M18 6 6 18',
   send: 'M12 19V5M6 11l6-6 6 6',
   stop: 'M7 7h10v10H7z',
+  mic: 'M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11.5a6 6 0 0 0 12 0M12 17.5V21',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   bag: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0',
