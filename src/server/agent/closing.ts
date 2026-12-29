@@ -1,6 +1,7 @@
 import { readToolOutput } from '../../shared/chat';
 import { SECOND_CONFIRMATION_ABOVE, rupees } from '../../shared/domain';
 import { CartView, OrderView, PreviewView } from '../../shared/schemas';
+import { ADDRESS_LENGTH, asData } from '../../shared/trust';
 import type { Part } from './model';
 
 /**
@@ -44,10 +45,14 @@ function lastChange(results: ToolResult[]): ToolResult | undefined {
   return results.findLast(({ toolName }) => !LOOKING.has(toolName));
 }
 
-/** Something new is in the cart, and no preview came after it. A yes could not order it. */
-export function needsPreview(results: ToolResult[]): boolean {
+/**
+ * Something new is in the cart, and no preview came after it. Or nothing was done at all, and Genie is about to
+ * ask for the yes again: its last message will show no preview then. Either way a yes could not order anything.
+ */
+export function needsPreview(results: ToolResult[], asksForYes: boolean): boolean {
   const last = lastChange(results);
-  if (last?.toolName !== 'add_to_cart') return false;
+  if (!last) return asksForYes;
+  if (last.toolName !== 'add_to_cart') return false;
   const { isError, data } = readToolOutput(last.output);
   return !isError && CartView.parse(data).items.length > 0;
 }
@@ -80,7 +85,8 @@ function closingWords(results: ToolResult[]): string | undefined {
 
 function describe({ items, restaurant, total, address, eta_minutes: minutes }: PreviewView | OrderView): string {
   return (
-    `${items.map((item) => `${item.quantity} × ${item.name}`).join(', ')} from ${restaurant?.name} ` +
-    `for ${rupees(total)}. It should reach ${address} in about ${minutes} minutes.`
+    `${items.map((item) => `${item.quantity} × ${asData(item.name)}`).join(', ')} from ` +
+    `${asData(restaurant?.name ?? '')} for ${rupees(total)}. It should reach ${asData(address, ADDRESS_LENGTH)} ` +
+    `in about ${minutes} minutes.`
   );
 }

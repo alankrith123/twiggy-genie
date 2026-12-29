@@ -6,7 +6,7 @@ import { reasonOf, type ModelFactory, type Part, type Reply, type Request } from
 
 /**
  * Reads each step of the model before the user does. If a step has neither words nor a tool call, names a
- * price that is in nothing the model was given, or ends a change to the cart without a preview, it is thrown
+ * price that is in nothing the model was given, or asks for a yes that could not order anything, it is thrown
  * away and the model tries once more, with a note on what was wrong.
  *
  * The prompt forbids all three, but a model forgets. In an eval it offered three dishes with prices, all made
@@ -73,16 +73,22 @@ interface Problem {
   mustLookUp?: boolean;
 }
 
+/**
+ * "Shall I place this order?" or "Order kar doon?" at the end. These are the model's own words, and it was told how
+ * to ask. What the user says is never read like this.
+ */
+const ASKS_FOR_YES = /\b(?:(?:place|confirm) (?:it|this|that|the|your|kar\w*)|order kar\w*)\b[^.!?]*\?[^\p{L}\p{N}]*$/iu;
+
 /** A dish and its price, as results.ts writes them. */
 const DISH_WITH_PRICE = /D\d{4} [^\\₹]*₹\d/;
 
 /** Undefined if the step is fine. */
 function problemIn(parts: Part[], { prompt, toolChoice }: Request, results: ToolResult[]): Problem | undefined {
   const canCallTools = toolChoice?.type !== 'none';
-  if (isLast(parts) && canCallTools && needsPreview(results)) {
+  if (isLast(parts) && canCallTools && needsPreview(results, ASKS_FOR_YES.test(wordsIn(parts)))) {
     const note =
-      'Your reply was not sent, because the cart has changed and the user has seen no preview of it, so a yes ' +
-      'would order nothing. Call preview_order now.';
+      'Your reply was not sent, because this turn has no preview of the cart yet, so a yes would order nothing. ' +
+      'Call preview_order now.';
     return { note };
   }
   if (isEmpty(parts)) return { note: 'Your reply was empty. Call the tool that comes next, or answer in words.' };

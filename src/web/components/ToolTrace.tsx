@@ -157,7 +157,7 @@ function describeCall(part: ToolPart): { tone: Tone; title: string; outcome?: st
   const busy = wording?.busy ?? 'Working';
   switch (part.state) {
     case 'output-denied':
-      return { tone: 'blocked', title: 'Blocked: you have not said yes to this yet' };
+      return { tone: 'blocked', title: 'Stopped: Genie has to ask you first' };
     case 'output-error':
       return { tone: 'failed', title: `${busy} did not work`, outcome: 'Genie tries another way' };
     case 'output-available': {

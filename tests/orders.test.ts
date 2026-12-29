@@ -166,6 +166,22 @@ describe('confirmation', () => {
     expect(await orderCount(user)).toBe(1);
   });
 
+  it('lets an older preview of the same dishes buy nothing once an order is placed', async () => {
+    const [user, other] = [await userWithCart(), await userWithCart()];
+    const older = await preview(user);
+    const newer = await preview(user);
+    const theirs = await preview(other);
+    await place(user, newer.confirmation_id);
+    // The same dish again, and the cart is exactly what the older preview showed.
+    await add(user, 'D0001');
+    const error = await refusal(place(user, older.confirmation_id));
+    expect(error.code).toBe('CONFIRMATION_USED');
+    expect(error.message).toContain('call preview_order again');
+    expect(await orderCount(user)).toBe(1);
+    // What someone else was shown still counts.
+    expect(await place(other, theirs.confirmation_id)).toMatchObject({ status: 'PLACED' });
+  });
+
   it('refuses when anything the user agreed to has changed', async () => {
     const user = await userWithCart();
     const first = await preview(user);

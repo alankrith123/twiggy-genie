@@ -3,10 +3,13 @@ import { didNothing, readToolOutput, textOf } from './chat';
 import { words } from './domain';
 
 /**
- * Decides, in code, whether the user agreed to buy. The model does not get a vote: place_order runs
- * only if the message just before this one showed a preview, and this message is plainly a yes to it.
+ * Finds, in code, what the user is being asked: the preview that Genie's last message showed.
  *
- * The server enforces this. The web app reads the same rule to know when to offer the "yes" button.
+ * Whether the answer agrees to it is for Genie's model to judge. People agree in more ways than a list of
+ * words can hold ("place order bro"). What an answer can buy stays in code: place_order runs only with the
+ * confirmation id of that one preview. The other rules for an order are in server/agent/gate.ts.
+ *
+ * The web app reads the same rule to know when to offer the "yes" button.
  */
 
 const YES_PHRASES =
@@ -29,7 +32,11 @@ const NEUTRAL_WORDS = new Set(
   ).split(' '),
 );
 
-/** Every word has to fit. "Yes, but make it two" and "yes?" are not a yes to what was shown. */
+/**
+ * A yes in set phrases. Every word has to fit: "Yes, but make it two" and "yes?" are not a yes to what was
+ * shown. It no longer decides whether an order is placed. lastReply uses it to know a repeated yes, and a
+ * test holds the page's own yes buttons to it.
+ */
 export function isClearYes(text: string): boolean {
   if (text.includes('?')) return false;
   const plain = words(text.toLowerCase().replace(/['’]/g, '').replace(YES_PHRASES, ' yes '));
@@ -42,16 +49,15 @@ export function isClearYes(text: string): boolean {
   );
 }
 
-export function asksToCancel(text: string): boolean {
-  return /\b(cancel|stop (?:the|my|that|this) order|don'?t want (?:it|the order)|rok do|nahi chahiye)\b/i.test(text);
-}
-
 /**
  * What the user is answering: Genie's last message.
  *
  * When the reply to a yes fails, "Try again" says that yes once more. If the reply did nothing, the yes
  * still answers the message before it. If it broke off later, it may have asked something new, such as the
  * question above ₹2,000, and a repeated yes is no answer to that.
+ *
+ * Only a yes in set phrases is known here. After any other words, a reply that did nothing leaves no
+ * preview waiting, so Genie shows it once more.
  */
 function lastReply(history: UIMessage[]): UIMessage | undefined {
   const isYes = (message?: UIMessage) => message?.role === 'user' && isClearYes(textOf(message));
@@ -64,7 +70,7 @@ function lastReply(history: UIMessage[]): UIMessage | undefined {
 
 /**
  * The confirmation id the user is being asked about: the one shown in Genie's last message. Undefined
- * if that message showed none, or changed the cart after showing it.
+ * if that message showed none, or if a change to the cart or a refused preview came after it.
  */
 export function pendingConfirmation(history: UIMessage[]): string | undefined {
   let pending: string | undefined;
@@ -72,7 +78,8 @@ export function pendingConfirmation(history: UIMessage[]): string | undefined {
     if (!isToolUIPart(part) || part.state !== 'output-available') continue;
     const name = getToolName(part);
     const { isError, data } = readToolOutput(part.output);
-    if (name === 'preview_order' && !isError) pending = asId(data.confirmation_id);
+    // Also after a refused one: then the refusal is what the user saw last, and the question that came with it.
+    if (name === 'preview_order') pending = isError ? undefined : asId(data.confirmation_id);
     if (name === 'add_to_cart' && !isError) pending = undefined;
     if (name === 'place_order') {
       pending = data.error === 'SECOND_CONFIRMATION_REQUIRED' ? asId(data.confirmation_id) : undefined;
@@ -81,7 +88,10 @@ export function pendingConfirmation(history: UIMessage[]): string | undefined {
   return pending;
 }
 
-/** True if Genie's last message said that the order costs more than the limit. A yes then means: go higher. */
+/**
+ * True if the last preview in Genie's last message was refused for costing more than the price limit. The
+ * model is told so, because agreeing then means: go higher.
+ */
 export function askedToGoHigher(history: UIMessage[]): boolean {
   const preview = lastReply(history)
     ?.parts.filter(isToolUIPart)

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DIET_LABELS, allergenLabel, rupees } from '../../shared/domain';
-import type { CartView } from '../../shared/schemas';
+import type { CartView, ProfileView } from '../../shared/schemas';
 import { api, messageOf } from '../api';
 import { STATUS_LABELS, dishList, namesOf, spiceLabel } from '../format';
 import type { Shop } from '../useShop';
@@ -10,6 +10,8 @@ import { Icon, Stepper, VegMark } from './ui';
 
 interface Props {
   shop: Shop;
+  /** What the profile asks for, to tell it from a limit that came with one order. */
+  me: Pick<ProfileView, 'diet' | 'allergens'>;
   /** Genie is answering, so nothing new can be said yet. */
   busy: boolean;
   open: boolean;
@@ -18,7 +20,7 @@ interface Props {
 }
 
 /** The live cart, orders on their way, and past orders. A sheet from the bottom on small screens. */
-export function CartPanel({ shop, busy, open, onClose, onSay }: Props) {
+export function CartPanel({ shop, me, busy, open, onClose, onSay }: Props) {
   const { cart, failed } = shop;
   const orders = shop.orders ?? [];
   const active = orders.filter((order) => order.status !== 'DELIVERED' && order.status !== 'CANCELLED');
@@ -29,7 +31,7 @@ export function CartPanel({ shop, busy, open, onClose, onSay }: Props) {
       <button className="icon-button panel-close" aria-label="Close the cart" onClick={onClose}>
         <Icon name="close" />
       </button>
-      {cart && <Cart cart={cart} busy={busy} onCart={shop.setCart} onSay={onSay} />}
+      {cart && <Cart cart={cart} me={me} busy={busy} onCart={shop.setCart} onSay={onSay} />}
       {failed && !(cart && shop.orders) && (
         <p className="error" role="alert">
           Could not load your cart and orders.{' '}
@@ -76,16 +78,19 @@ export function CartPanel({ shop, busy, open, onClose, onSay }: Props) {
 
 interface CartProps {
   cart: CartView;
+  me: Props['me'];
   busy: boolean;
   onCart(cart: CartView): void;
   onSay(text: string): void;
 }
 
-function Cart({ cart, busy, onCart, onSay }: CartProps) {
+function Cart({ cart, me, busy, onCart, onSay }: CartProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [group, setGroup] = useOwnGroup(cart);
   const askedFor = (dishId: string) => group.asked[dishId];
+  // A limit that came with one order. No assistant can lift it, so that none can be talked into it. The user can.
+  const stricter = cart.diet !== me.diet || cart.avoiding.some((name) => !me.allergens.includes(name));
 
   async function change(work: Promise<CartView>) {
     setSaving(true);
@@ -113,6 +118,14 @@ function Cart({ cart, busy, onCart, onSay }: CartProps) {
         <Icon name="shield" /> Only {DIET_LABELS[cart.diet]}
         {cart.avoiding.length > 0 && `, nothing listed with ${cart.avoiding.map(allergenLabel).join(' or ')}`}
       </p>
+      {stricter && (
+        <p className="stricter">
+          Stricter than your profile, for this order only.{' '}
+          <button className="link" disabled={saving} onClick={() => change(api.clearCart())}>
+            {cart.items.length > 0 ? 'Empty the cart to lift it' : 'Lift it'}
+          </button>
+        </p>
+      )}
 
       {cart.items.length === 0 ? (
         <p className="empty">Nothing here yet. Tell Genie what you feel like.</p>

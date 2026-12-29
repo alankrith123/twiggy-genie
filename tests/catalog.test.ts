@@ -204,6 +204,7 @@ describe('sloppy input from models', () => {
     ['a cuisine we do not have becomes search words', { cuisine: 'Italian' }, { query: 'italian' }],
     ['one allergen instead of a list', { exclude_allergens: 'peanuts' }, { exclude_allergens: ['peanuts'] }],
     ['veg: true', { veg: true }, { diet: 'veg' }],
+    ['a diet in other words', { diet: 'Vegetarian' }, { diet: 'veg' }],
     [
       'other names for our limits',
       { budget: 200, max_eta: 30, allergens: ['peanut'], is_veg: true },
@@ -238,6 +239,12 @@ describe('sloppy input from models', () => {
       max_total: 300,
       exclude_allergens: ['soy'],
     });
+  });
+
+  it('loses no allergy when they come under two names at once', () => {
+    const given = { dish_id: 'D0001', exclude_allergens: ['peanut'], allergies: 'soy', avoidAllergens: ['Peanut', 'milk'] };
+    expect(AddToCartInput.parse(given).exclude_allergens).toEqual(['peanut', 'soy', 'Peanut', 'milk']);
+    expect(PreviewInput.parse({ allergens: [], allergy: 'soy' })).toEqual({ exclude_allergens: ['soy'] });
   });
 
   it.each([

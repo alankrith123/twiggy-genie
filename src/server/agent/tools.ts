@@ -1,5 +1,6 @@
 import { asSchema, jsonSchema, type JSONSchema7, type Tool, type ToolSet } from 'ai';
 import { readToolOutput } from '../../shared/chat';
+import { asData } from '../../shared/trust';
 import { inWords } from './results';
 
 /**
@@ -16,7 +17,8 @@ export async function forModel<T extends ToolSet>(tools: T): Promise<T> {
         const { isError, data } = readToolOutput(result.output);
         const words = isError ? undefined : inWords(name, data);
         if (words !== undefined) return { type: 'text', value: words };
-        return tool.toModelOutput?.(result) ?? { type: 'json', value: result.output };
+        const asSaid = tool.toModelOutput?.(result) ?? { type: 'json' as const, value: result.output };
+        return 'then' in asSaid ? asSaid.then(withoutTags) : withoutTags(asSaid);
       };
       const copy = {
         ...tool,
@@ -29,6 +31,20 @@ export async function forModel<T extends ToolSet>(tools: T): Promise<T> {
   );
   return Object.fromEntries(copies) as T;
 }
+
+/**
+ * A refusal, or a result this code does not know, reaches the model as the server said it. It may name a dish,
+ * and a name must not bring a tag along, or anything invisible. The signs become words, not spaces, because
+ * "expected number to be <=50" still has to say what it said.
+ */
+function withoutTags<T>(value: T): T {
+  if (typeof value === 'string') return asData(value.replace(/[<>]=?/g, (sign) => SPELLED_OUT[sign]!), Infinity) as T;
+  if (Array.isArray(value)) return value.map((item) => withoutTags(item)) as T;
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([name, field]) => [withoutTags(name), withoutTags(field)])) as T;
+}
+
+const SPELLED_OUT: Record<string, string> = { '<=': ' at most ', '>=': ' at least ', '<': ' below ', '>': ' above ' };
 
 /**
  * The tools are sent with every request and count towards the provider's limits each time, so here they
@@ -47,7 +63,7 @@ const IN_SHORT: Record<string, { about: string; fields: Record<string, string> }
       max_eta_minutes: '',
       min_rating: 'Of the restaurant, 0 to 5',
       sort: 'rating, price or fastest',
-      exclude_allergens: 'Allergies the user mentions',
+      exclude_allergens: 'Allergies the user mentions, not dislikes',
       diet: 'veg, jain, eggetarian or nonveg. Only if stricter than the profile',
     },
   },
@@ -81,7 +97,7 @@ const IN_SHORT: Record<string, { about: string; fields: Record<string, string> }
     fields: { confirmation_id: 'From <context>' },
   },
   track_order: { about: 'Where an order is now.', fields: { order_id: 'Leave out for the latest' } },
-  cancel_order: { about: 'Cancels an order before cooking starts. Ask first.', fields: { order_id: '' } },
+  cancel_order: { about: 'Cancels a placed order. Only if the user asks for it.', fields: { order_id: '' } },
 };
 
 /**

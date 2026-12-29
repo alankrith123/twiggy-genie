@@ -32,9 +32,10 @@ it('cannot name a price that is in nothing it was given', async () => {
 });
 
 it('is sent to look something up only once, so that it cannot go round in circles', async () => {
-  const claim = { text: 'Delivery costs ₹40.' };
+  // Not a number that the clock in <context> can show.
+  const claim = { text: 'Delivery costs ₹85.' };
   const chat = await talk([claim, { tool: 'view_cart' }, claim, claim]);
-  expect((await chat.say('what does delivery cost?')).words).toBe('Delivery costs ₹40.');
+  expect((await chat.say('what does delivery cost?')).words).toBe('Delivery costs ₹85.');
   expect(chat.model.seen.map((seen) => seen.toolChoice)).toEqual(['auto', 'required', 'auto', 'auto']);
 });
 
@@ -73,11 +74,40 @@ it('cannot ask for a yes to a changed cart without a preview', async () => {
   ]);
   await chat.say('a mysore masala dosa please');
   const reply = await chat.say('make it two');
-  expect(chat.model.seen[6]!.prompt).toContain('the user has seen no preview of it');
+  expect(chat.model.seen[6]!.prompt).toContain('this turn has no preview of the cart yet, so a yes would order nothing.');
   expect(reply.calls.map((call: any) => call.name)).toEqual(['add_to_cart', 'preview_order']);
   expect(reply.words).toBe('Two dosas for ₹686. Shall I place this order?');
   await chat.say('yes');
   expect(await chat.orders()).toMatchObject([{ total: 686 }]);
+});
+
+it.each([
+  ['It is quite spicy, 4 of 5. Shall I place this order?'],
+  ['Haan, kaafi teekha hai. Order kar doon? 🙂'],
+])('cannot ask for the yes again without a new preview: %s', async (again) => {
+  const chat = await talk([
+    ...ORDER_DOSA,
+    { text: again },
+    { tool: 'preview_order' },
+    { text: again },
+    placeApproved,
+    { text: 'Ordered!' },
+  ]);
+  await chat.say('a mysore masala dosa please');
+  // An everyday question. Sent as it was, the yes to the reply would have ordered nothing.
+  const reply = await chat.say('is it spicy?');
+  expect(reply.calls.map((call: any) => call.name)).toEqual(['preview_order']);
+  expect(reply.words).toBe(again);
+  expect((await chat.say('ok then')).calls).toMatchObject([{ name: 'place_order', state: 'output-available' }]);
+  expect(await chat.orders()).toHaveLength(1);
+});
+
+it('may answer a question without a preview, if it does not ask for the yes', async () => {
+  const chat = await talk([...ORDER_DOSA, { text: 'It takes 35 minutes.' }, { text: 'What would you like to order?' }]);
+  await chat.say('a mysore masala dosa please');
+  expect((await chat.say('how long will it take?')).words).toBe('It takes 35 minutes.');
+  expect((await chat.say('hmm, maybe something else')).words).toBe('What would you like to order?');
+  expect(chat.model.seen).toHaveLength(6);
 });
 
 it('may do without a preview when there is nothing to order, or nothing was changed', async () => {

@@ -264,6 +264,15 @@ button:disabled {
   margin-top: 0.1rem;
 }
 
+.stricter {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.stricter .link {
+  padding: 0;
+}
+
 .spinner {
   width: 16px;
   height: 16px;

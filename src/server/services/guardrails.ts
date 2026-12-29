@@ -1,4 +1,12 @@
-import { DIET_LABELS, allergenLabel, isTrackedAllergen, singularise, words, type Diet } from '../../shared/domain';
+import {
+  DIET_LABELS,
+  allergenLabel,
+  isTrackedAllergen,
+  singularise,
+  strictest,
+  words,
+  type Diet,
+} from '../../shared/domain';
 import type { Dish, User } from '../db/schema';
 import { RuleError } from './context';
 
@@ -14,13 +22,6 @@ export interface Limits {
 }
 
 export type DishFacts = Pick<Dish, 'name' | 'vegType' | 'jainFriendly' | 'allergens'>;
-
-/** Loosest first. Each diet allows part of what the one before it allows. */
-const BY_STRICTNESS: readonly Diet[] = ['nonveg', 'eggetarian', 'veg', 'jain'];
-
-export function strictest(a: Diet, b?: Diet | null): Diet {
-  return b && BY_STRICTNESS.indexOf(b) > BY_STRICTNESS.indexOf(a) ? b : a;
-}
 
 /** Limits for one order. Extras can only tighten the profile: there is no way to loosen it here. */
 export function limitsFor(
@@ -78,7 +79,8 @@ export function assertAllowed(dish: DishFacts, limits: Limits, profile?: Limits)
     conflict.code,
     `${dish.name} ${conflict.reason}, so it cannot be ordered. Offer a different dish.` +
       (onlyThisOrder
-        ? ' The user set that limit for this order. It ends when the order is placed or they clear the cart.'
+        ? ' That limit is not in their profile. It came with this order. It stays until the order is placed, or ' +
+          'until the user lifts it in the cart of the Twiggy app.'
         : ''),
   );
 }

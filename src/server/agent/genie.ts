@@ -11,12 +11,14 @@ import {
   type UIMessage,
   type UIMessageChunk,
 } from 'ai';
-import { allergensToAvoid, statedDiet } from '../../shared/avoid';
 import { BUSY, readToolOutput, textOf, type GenieMessage } from '../../shared/chat';
-import { askedToGoHigher, asksToCancel, isClearYes, pendingConfirmation } from '../../shared/consent';
+import { askedToGoHigher, pendingConfirmation } from '../../shared/consent';
 import { CartView } from '../../shared/schemas';
+import { fromUser, imitatesApp } from '../../shared/trust';
 import { checked } from './check';
 import type { ToolResult } from './closing';
+import { whyNot } from './gate';
+import { limitsOf, type Profile } from './limits';
 import { BusyError, type ModelFactory } from './model';
 import { GENIE_PROMPT, aboutUser, describeContext } from './prompt';
 import { forModel } from './tools';
@@ -30,9 +32,8 @@ export interface TurnInput {
   models: ModelFactory;
   mcpUrl: string;
   token: string;
-  /** The usual budget in the profile. */
-  budget: number;
-  /** From our database, never from the browser: the check for a "yes" reads it. */
+  profile: Profile;
+  /** From our database, never from the browser: it says which preview the user is answering. */
   history: UIMessage[];
   message: UIMessage;
   onEnd(messages: UIMessage[]): Promise<void>;
@@ -54,23 +55,28 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
       mcp.tools().then(forModel),
       mcp.callTool({ name: 'view_cart' }),
     ]);
+    // As typed. The word lists read this. The model gets a copy made by fromUser.
     const said = [...turn.history, turn.message].filter((m) => m.role === 'user').map(textOf);
     const latest = said.at(-1) ?? '';
     const pending = pendingConfirmation(turn.history);
-    const saidYes = isClearYes(latest);
-    const goHigher = saidYes && askedToGoHigher(turn.history);
+    // Whoever wrote the text in that tag, the app did not. So this message places and cancels nothing.
+    const imitates = imitatesApp(latest);
+    const limits = limitsOf(said, turn.history, turn.profile);
     const context = describeContext({
       user: aboutUser(mcp.instructions),
+      limits: limits.known,
       cart: CartView.parse(readToolOutput(cartResult).data),
       pending,
-      saidYes,
-      goHigher,
+      imitatesApp: imitates,
+      overLimit: askedToGoHigher(turn.history),
       now: new Date(),
     });
 
     let waited = 0;
     let requests = 0;
     let results: ToolResult[] = [];
+    /** The tools that this reply has called so far. */
+    let called: string[] = [];
     const answeredBy = new Set<string>();
     const result = streamText({
       model: checked(
@@ -81,37 +87,34 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
       instructions: GENIE_PROMPT,
       messages: [
         ...pruneMessages({
-          messages: await convertToModelMessages(turn.history.slice(-MAX_MESSAGES), { tools }),
+          messages: await convertToModelMessages(turn.history.slice(-MAX_MESSAGES).map(forModelToRead), {
+            tools,
+            // Left behind by a reply that broke off. With one of these in it, no request would be accepted.
+            ignoreIncompleteToolCalls: true,
+          }),
           reasoning: 'all',
           // Once there is a preview, the cart in <context> says it all. Before that, "the second one" may
           // refer to a dish in the last search.
           toolCalls: pending ? 'all' : OLDER,
         }),
-        { role: 'user', content: `${latest}\n\n${context}` },
+        { role: 'user', content: `${fromUser(latest)}\n\n${context}` },
       ],
       tools,
-      experimental_refineToolInput: rememberLimits(said, turn.budget, goHigher),
+      experimental_refineToolInput: limits.refine,
+      // Whether the newest message agrees is for the model to judge. What it can set off is for gate.ts.
       toolApproval: ({ toolCall }) => {
-        if (toolCall.toolName === 'place_order') {
-          const { confirmation_id: id } = (toolCall.input ?? {}) as { confirmation_id?: unknown };
-          if (saidYes && pending !== undefined && id === pending) return undefined;
-          return {
-            type: 'denied',
-            reason:
-              'Blocked: the user has not said a clear yes to this exact preview. ' +
-              'Show them the preview, ask, and wait for their next message.',
-          };
-        }
-        if (toolCall.toolName === 'cancel_order' && !asksToCancel(latest) && !saidYes) {
-          return { type: 'denied', reason: 'Blocked: ask the user whether to cancel, and wait for the answer.' };
-        }
-        return undefined;
+        const moment = { pending, earlier: called, hasNewerLimit: limits.hasNewerLimit(), imitatesApp: imitates };
+        const reason = whyNot(toolCall, moment);
+        called.push(toolCall.toolName);
+        return reason ? { type: 'denied', reason } : undefined;
       },
       // Not every provider listens to "one tool call at a time", and a preview has to wait for the dish.
       toolCallConcurrency: 1,
       stopWhen: isStepCount(MAX_STEPS),
       prepareStep: ({ stepNumber, steps }) => {
         results = steps.flatMap((step) => step.toolResults);
+        // With the ones that never came to toolApproval, such as a tool that the model made up.
+        called = steps.flatMap((step) => step.toolCalls).map((call) => call.toolName);
         // The last step has to be words, so that a turn never ends in silence.
         return stepNumber === MAX_STEPS - 1 ? { toolChoice: 'none' } : undefined;
       },
@@ -155,33 +158,11 @@ export async function answer(turn: TurnInput): Promise<ReadableStream<UIMessageC
   }
 }
 
-/**
- * If the user said "no peanuts" or "I am vegetarian" anywhere in this chat, every search, every dish
- * added and every preview carries that limit, even when the model forgets to pass it on.
- *
- * A price limit is only one if the user named it. Models also pass on the usual budget, which the server
- * just warns about, and then keep asking the same question. It ends when the user agrees to go higher.
- */
-function rememberLimits(said: string[], budget: number, goHigher: boolean) {
-  const avoid = said.flatMap(allergensToAvoid);
-  const diet = said.map(statedDiet).findLast((stated) => stated !== undefined);
-  const apply = (raw: unknown) => {
-    const input = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-    const given = [input.exclude_allergens ?? []].flat();
-    const all = [...new Set([...given, ...avoid])];
-    return {
-      ...input,
-      ...(all.length > 0 && { exclude_allergens: all }),
-      ...(diet && !input.diet && { diet }),
-    };
-  };
-  const namedBudget = said.some((text) => new RegExp(`(?<!\\d)${budget}(?!\\d)`).test(text.replaceAll(',', '')));
-  const applyToTotal = (raw: unknown) => {
-    const { max_total: limit, ...input } = apply(raw) as Record<string, unknown>;
-    const isLimit = limit != null && !goHigher && (Number(limit) !== budget || namedBudget);
-    return isLimit ? { ...input, max_total: limit } : input;
-  };
-  return { search_restaurants: apply, get_menu: apply, add_to_cart: apply, preview_order: applyToTotal };
+/** The model's copy of a message. In it, nothing the user typed can pass for the app's <context>. */
+function forModelToRead(message: UIMessage): UIMessage {
+  if (message.role !== 'user') return message;
+  const parts = message.parts.map((part) => (part.type === 'text' ? { ...part, text: fromUser(part.text) } : part));
+  return { ...message, parts };
 }
 
 function tokensOf(usage: LanguageModelUsage) {

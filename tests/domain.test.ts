@@ -23,8 +23,32 @@ describe('parseAllergens', () => {
     expect(parseAllergens(raw)).toEqual(expected);
   });
 
+  // An assistant may pass the user's own words where a name was asked for. Then the name inside counts.
+  it.each([
+    [['severe peanut allergy'], ['peanut']],
+    [['peanuts make me really sick'], ['peanut']],
+    [["I'm allergic to peanuts"], ['peanut']],
+    [['shellfish puts me in hospital'], ['shellfish']],
+    [['mujhe doodh se dikkat hoti hai'], ['dairy']],
+    [['severe tree nut allergy'], ['tree_nut']],
+    [['cashew nuts'], ['tree_nut']],
+    [['mixed nuts'], ['peanut', 'tree_nut']],
+    [['ground nuts'], ['peanut']],
+    [['peanut butter'], ['peanut']],
+    [['soy milk'], ['soy']],
+    [['coconut milk'], ['coconut']],
+    [['almond milk', 'oat milk'], ['tree_nut', 'oat']],
+    [['fish (including prawns)'], ['fish', 'shellfish']],
+    [['moongfali'], ['peanut']],
+    // Only whole words count.
+    [['eggplant'], ['eggplant']],
+    [['nutmeg'], ['nutmeg']],
+  ])('in a phrase: %j → %j', (raw, expected) => {
+    expect(parseAllergens(raw)).toEqual(expected);
+  });
+
   it('keeps an allergy it does not know instead of dropping it', () => {
-    expect(parseAllergens(['Sesame', 'mustard seeds'])).toEqual(['sesame', 'mustard seed']);
+    expect(parseAllergens(['Kiwi', 'poppy seeds'])).toEqual(['kiwi', 'poppy seed']);
   });
 });
 

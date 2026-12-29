@@ -7,8 +7,10 @@ import type { Db } from './client';
 import { dishes, restaurants } from './schema';
 
 /**
- * Names are the only merchant text a model ever sees, so they are held to a plain shape:
- * short, and no punctuation beyond brackets. A name that could carry an instruction stops the seed.
+ * Names are the only merchant text a model ever sees, so they are held to a plain shape: short, and no
+ * punctuation beyond brackets. A tag stops the seed, and so does anything as long as the traps in the
+ * descriptions. A short sentence in plain words would still pass. For that the prompt says that a name only
+ * describes food (agent/prompt.ts), and no rule in code depends on the model obeying it.
  */
 const MenuName = z.string().regex(/^[\p{L}\p{N} ()&'.-]{1,60}$/u);
 

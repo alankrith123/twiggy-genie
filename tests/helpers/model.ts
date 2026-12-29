@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import type { ModelFactory } from '../../src/server/agent/model';
@@ -15,8 +16,8 @@ export type Step =
   | { together: Call[] }
   /** Before it starts. */
   | { fails: Error }
-  /** In the middle, as Groq does when a tool call does not parse. */
-  | { breaksOff: unknown };
+  /** In the middle, as Groq does when a tool call does not parse. Perhaps after a call that did. */
+  | { breaksOff: unknown; after?: Call };
 
 /** Everything the model was sent for one step, as text. */
 export interface Seen {
@@ -77,8 +78,17 @@ function chunksFor(step: Exclude<Step, { fails: Error }>): object[] {
     outputTokens: { total: 50, text: 50, reasoning: 0 },
   };
   const finish = (unified: string) => ({ type: 'finish', finishReason: { unified, raw: undefined }, usage });
+  const toolCall = ({ tool, input = {} }: Call) => ({
+    type: 'tool-call',
+    // Always as long, so that a test can count the letters of a request. Without digits, because a number in it
+    // would count as one that the model was given (check.ts).
+    toolCallId: `call_${Array.from(randomBytes(8), (byte) => String.fromCharCode(97 + (byte % 26))).join('')}`,
+    toolName: tool,
+    input: JSON.stringify(input),
+  });
   if ('breaksOff' in step) {
-    return [{ type: 'stream-start', warnings: [] }, { type: 'error', error: step.breaksOff }, finish('error')];
+    const before = step.after ? [toolCall(step.after)] : [];
+    return [{ type: 'stream-start', warnings: [] }, ...before, { type: 'error', error: step.breaksOff }, finish('error')];
   }
   if ('text' in step) {
     return [
@@ -91,12 +101,7 @@ function chunksFor(step: Exclude<Step, { fails: Error }>): object[] {
   }
   return [
     { type: 'stream-start', warnings: [] },
-    ...('together' in step ? step.together : [step]).map(({ tool, input = {} }) => ({
-      type: 'tool-call',
-      toolCallId: `call_${Math.random().toString(36).slice(2)}`,
-      toolName: tool,
-      input: JSON.stringify(input),
-    })),
+    ...('together' in step ? step.together : [step]).map(toolCall),
     finish('tool-calls'),
   ];
 }

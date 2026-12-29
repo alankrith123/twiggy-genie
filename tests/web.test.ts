@@ -7,6 +7,7 @@ import { GIVE_UP_AFTER_MS, api, messageOf } from '../src/web/api';
 import { ProfileInput, type CartView, type OrderView, type PreviewView } from '../src/shared/schemas';
 import { GUEST } from '../src/web/components/AuthScreen';
 import { Message } from '../src/web/components/Message';
+import { CartPanel } from '../src/web/components/CartPanel';
 import { YES, YES_AGAIN } from '../src/web/components/PreviewCard';
 import { RichText, usualIdea } from '../src/web/format';
 import { whileInUse } from '../src/web/whileInUse';
@@ -149,7 +150,7 @@ describe('the tool trace', () => {
     expect(allergic).toContain('Lemon Rice contains peanut (allergy).');
 
     const tooSoon = show([{ ...call('place_order', undefined), state: 'output-denied' }]);
-    expect(tooSoon).toContain('Blocked: you have not said yes to this yet');
+    expect(tooSoon).toContain('Stopped: Genie has to ask you first');
   });
 });
 
@@ -176,6 +177,40 @@ it('offers to order the same as before', () => {
   const usual = { times: 1, restaurant: cart.restaurant!, items: cart.items };
   expect(usualIdea(usual)).toBe('The same as last time: 2 × Mysore Masala Dosa from Chaat Hub 1');
   expect(usualIdea({ ...usual, times: 2 })).toBe('My usual: 2 × Mysore Masala Dosa from Chaat Hub 1');
+});
+
+describe('a limit that came with one order', () => {
+  const emptied: CartView = { ...cart, restaurant: null, items: [], total: 0, eta_minutes: null };
+  const panel = (now: CartView, me: { diet: CartView['diet']; allergens: string[] }) =>
+    renderToStaticMarkup(
+      createElement(CartPanel, {
+        shop: { cart: now, orders: [], failed: false, setCart: () => {}, reload: () => {} },
+        me,
+        busy: false,
+        open: true,
+        onClose: () => {},
+        onSay: () => {},
+      }),
+    );
+
+  it('can be lifted by the user, also when nothing is left in the cart', () => {
+    vi.stubGlobal('sessionStorage', { getItem: () => null });
+    // The profile allows meat. "A veg meal today" came with an order, and the dish has been taken out since.
+    const lifted = panel(emptied, { diet: 'nonveg', allergens: ['peanut'] });
+    expect(lifted).toContain('Stricter than your profile, for this order only.');
+    expect(lifted).toContain('>Lift it</button>');
+    const withDish = panel({ ...cart, avoiding: ['peanut', 'milk'] }, { diet: 'veg', allergens: ['peanut'] });
+    expect(withDish).toContain('>Empty the cart to lift it</button>');
+    vi.unstubAllGlobals();
+  });
+
+  it('is not offered when the cart only follows the profile', () => {
+    vi.stubGlobal('sessionStorage', { getItem: () => null });
+    for (const now of [cart, emptied]) {
+      expect(panel(now, { diet: 'veg', allergens: ['peanut'] })).not.toContain('Stricter than your profile');
+    }
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('text from Genie', () => {

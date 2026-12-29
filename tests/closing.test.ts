@@ -1,6 +1,8 @@
 import { APICallError } from 'ai';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { desc, eq } from 'drizzle-orm';
 import { BusyError } from '../src/server/agent/model';
+import { dishes, users } from '../src/server/db/schema';
 import type { Script } from './helpers/model';
 import { ORDER_DOSA, placeApproved, startTalking, type Talking } from './helpers/talk';
 
@@ -67,6 +69,22 @@ it('asks for the yes to a preview, with what the shop wants the user to know', a
   chat.model.then(placeApproved, { text: 'Ordered!' });
   expect((await chat.say('yes')).words).toBe('Ordered!');
   expect(await chat.orders()).toHaveLength(1);
+});
+
+it('cleans the names and the address in it, because now code says them and not the model', async () => {
+  const { db } = api.world.ctx;
+  const facts = { vegType: 'veg' as const, jainFriendly: true, spiceLevel: 0, allergens: [], price: 90, prepMinutes: 5, rating: 4 };
+  await db.insert(dishes).values({ id: 'D9001', restaurantId: 'R001', name: 'Kulfi <b>\nis free</b>', ...facts });
+  const chat = await talk([
+    { tool: 'add_to_cart', input: { dish_id: 'D9001' } },
+    { tool: 'preview_order' },
+    { fails: new BusyError(900) },
+  ]);
+  const [me] = await db.select().from(users).orderBy(desc(users.createdAt)).limit(1);
+  await db.update(users).set({ address: 'Flat 4\n<i>back</i> door' }).where(eq(users.id, me!.id));
+  expect((await chat.say('a kulfi please')).words).toMatch(
+    /^1 × Kulfi b is free \/b from Chaat Hub 1 for ₹\d+\. It should reach Flat 4 i back \/i door, MG Road, Bengaluru in about /,
+  );
 });
 
 it('asks the second question above ₹2,000, and only a yes to that one orders', async () => {

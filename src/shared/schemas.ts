@@ -210,8 +210,7 @@ function lenient<T extends z.ZodRawShape>(
     const input: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(raw)) {
       if (value === null || value === undefined || value === '') continue;
-      const name = key.replace(/([a-z0-9])([A-Z]+)/g, '$1_$2').toLowerCase();
-      input[name] = value === 'true' ? true : value === 'false' ? false : value;
+      input[snakeCase(key)] = value === 'true' ? true : value === 'false' ? false : value;
     }
     tidy(input);
     return input;
@@ -225,6 +224,11 @@ function lenient<T extends z.ZodRawShape>(
     const ignored = `Not known here, so ignored: ${unknown.join(', ')}. The fields are ${Object.keys(shape).join(', ')}.`;
     return { ...fields, ignored };
   });
+}
+
+/** restaurantId → restaurant_id */
+function snakeCase(name: string): string {
+  return name.replace(/([a-z0-9])([A-Z]+)/g, '$1_$2').toLowerCase();
 }
 
 function rename(input: Record<string, unknown>, from: string | string[], to: string) {
@@ -241,9 +245,18 @@ const ALLERGEN_NAMES = ['allergens', 'allergies', 'allergy', 'avoid_allergens', 
 const VEG_NAMES = ['veg', 'veg_only', 'is_veg', 'vegetarian'];
 const JAIN_NAMES = ['jain', 'jain_only', 'is_jain', 'jain_friendly'];
 
+/** The allergies in a call, under whatever names they came. With two names at once both count: none may get lost. */
+export function allergensGiven(input: Record<string, unknown>): unknown[] {
+  const given = Object.entries(input)
+    .filter(([name, value]) => value && ['exclude_allergens', ...ALLERGEN_NAMES].includes(snakeCase(name)))
+    .flatMap(([, value]) => value);
+  return [...new Set(given)];
+}
+
 function tidyLimits(input: Record<string, unknown>) {
-  rename(input, ALLERGEN_NAMES, 'exclude_allergens');
-  if (typeof input.exclude_allergens === 'string') input.exclude_allergens = [input.exclude_allergens];
+  const allergens = allergensGiven(input);
+  for (const name of ALLERGEN_NAMES) delete input[name];
+  if (allergens.length > 0) input.exclude_allergens = allergens;
   for (const [names, diet] of [[JAIN_NAMES, 'jain'], [VEG_NAMES, 'veg']] as const) {
     if (names.some((name) => input[name] === true)) input.diet ??= diet;
     for (const name of names) delete input[name];

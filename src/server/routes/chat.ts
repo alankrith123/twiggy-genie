@@ -86,7 +86,7 @@ export function chatRoutes(ctx: Ctx, models: ModelFactory | null): Router {
         models,
         mcpUrl: `http://127.0.0.1:${req.socket.localPort}/mcp`,
         token,
-        budget: user.budget,
+        profile: { diet: user.diet, allergens: user.allergens, budget: user.budget },
         history,
         message,
         onEnd: (messages) => save(messages).finally(() => answering.delete(chatId)),

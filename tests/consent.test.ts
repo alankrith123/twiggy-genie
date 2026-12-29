@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai';
 import { describe, expect, it } from 'vitest';
-import { askedToGoHigher, asksToCancel, isClearYes, pendingConfirmation } from '../src/shared/consent';
+import { askedToGoHigher, isClearYes, pendingConfirmation } from '../src/shared/consent';
 
 describe('isClearYes', () => {
   it.each([
@@ -51,13 +51,6 @@ describe('isClearYes', () => {
   ])('not a clear yes: %s', (text) => {
     expect(isClearYes(text)).toBe(false);
   });
-});
-
-it('recognises a request to cancel', () => {
-  for (const text of ['cancel my order', 'please cancel it', 'stop the order', 'order rok do']) {
-    expect(asksToCancel(text), text).toBe(true);
-  }
-  for (const text of ['where is my order', 'one more dosa']) expect(asksToCancel(text), text).toBe(false);
 });
 
 describe('pendingConfirmation', () => {

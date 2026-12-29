@@ -31,7 +31,8 @@ import { advanceDueOrders, advanceOrder, nextStepAt } from './lifecycle';
 /**
  * Confirmation lives here, in code, because a model can be talked out of asking. An order needs an
  * id that only previewOrder creates, that belongs to this user, matches exactly this cart, works once
- * and expires. A prompt can suggest asking first. This makes it the only way.
+ * and expires: after ten minutes, or when the user places an order. A prompt can suggest asking first.
+ * This makes it the only way.
  */
 const CONFIRMATION_LASTS_MS = 10 * 60 * 1000;
 
@@ -119,6 +120,11 @@ export async function placeOrder(ctx: Ctx, user: User, confirmationId: string): 
       })),
     );
     await tx.insert(orderEvents).values({ orderId, status: 'PLACED', at: now });
+    // One agreement buys one order. An older preview of the same dishes must not buy them a second time.
+    await tx
+      .update(confirmations)
+      .set({ usedAt: now })
+      .where(and(eq(confirmations.userId, user.id), isNull(confirmations.usedAt)));
     await emptyCart(tx, user.id, now);
     return { draft, orderId };
   });
@@ -261,7 +267,7 @@ async function useConfirmation(tx: Db, user: User, id: string, now: Date) {
       'CONFIRMATION_USED',
       order
         ? `That confirmation id was already used for order ${order.id}. Nothing new was ordered.`
-        : 'That confirmation id was already used. Use the newer one, or call preview_order again.',
+        : 'That confirmation id no longer works. Use the newer one, or call preview_order again.',
       order && { order_id: order.id },
     );
   }

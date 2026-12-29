@@ -4,7 +4,7 @@ import type { CartView, PreviewView } from '../../shared/schemas';
 import { clock } from '../format';
 import { Icon, VegMark } from './ui';
 
-/** Both are clear yeses to the server's rule for consent. A test holds them to it. */
+/** Both are set phrases that isClearYes in shared/consent.ts knows. A test holds them to it. */
 export const YES = 'Yes, place the order';
 export const YES_AGAIN = 'Yes, I am sure';
 const SHOW_AGAIN = 'Show me the order again';

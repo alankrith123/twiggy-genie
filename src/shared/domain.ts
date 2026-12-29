@@ -82,6 +82,13 @@ export function rupees(amount: number): string {
   return `₹${amount.toLocaleString('en-IN')}`;
 }
 
+/** Loosest first. Each diet allows part of what the one before it allows. */
+const BY_STRICTNESS: readonly Diet[] = ['nonveg', 'eggetarian', 'veg', 'jain'];
+
+export function strictest(a: Diet, b?: Diet | null): Diet {
+  return b && BY_STRICTNESS.indexOf(b) > BY_STRICTNESS.indexOf(a) ? b : a;
+}
+
 // Maps, not plain objects: user text such as "constructor" must not find an inherited property.
 const DIET_ALIASES = new Map<string, Diet>(Object.entries({
   veg: 'veg',
@@ -132,9 +139,20 @@ const ALLERGEN_ALIASES = new Map<string, readonly string[]>(Object.entries({
   soya: ['soy'],
   soybean: ['soy'],
   tofu: ['soy'],
+  // Milk in name only. Without these, the second word would bring dairy along.
+  'soy milk': ['soy'],
+  'soya milk': ['soy'],
+  'almond milk': ['tree_nut'],
+  'cashew milk': ['tree_nut'],
+  'coconut milk': ['coconut'],
+  'oat milk': ['oat'],
   peanut: ['peanut'],
   groundnut: ['peanut'],
+  'ground nut': ['peanut'],
+  'peanut butter': ['peanut'],
   mungfali: ['peanut'],
+  mungphali: ['peanut'],
+  moongfali: ['peanut'],
   moongphali: ['peanut'],
   'tree nut': ['tree_nut'],
   cashew: ['tree_nut'],
@@ -156,25 +174,64 @@ const ALLERGEN_ALIASES = new Map<string, readonly string[]>(Object.entries({
   lobster: ['shellfish'],
   crustacean: ['shellfish'],
   seafood: ['shellfish', 'fish'],
+  // Not in the dish data, so these can only be looked for in the name of a dish. But they are names of allergies.
+  fish: ['fish'],
+  machli: ['fish'],
+  machhi: ['fish'],
+  sesame: ['sesame'],
+  til: ['sesame'],
+  mustard: ['mustard'],
+  coconut: ['coconut'],
+  oat: ['oat'],
 }));
+
+const KNOWN_NAMES = new Set([...ALLERGEN_ALIASES.values()].flat());
+
+/** A name that the list above leads to: one of the seven that dish data covers, or one of the few others. */
+export function isKnownAllergen(name: string): boolean {
+  return KNOWN_NAMES.has(name);
+}
 
 /**
  * Turns what people write ("Peanuts", "tree nuts", "lactose") into the dataset's names.
  * Words we do not track, such as "sesame", are kept: silently dropping an allergy would be unsafe.
+ *
+ * An assistant may pass a whole phrase where a name was asked for: "severe peanut allergy", "peanuts make
+ * me sick". If the phrase as a whole is no name we know, every known name inside it counts. In a list of
+ * things to avoid, "peanuts" can only mean one thing.
  */
 export function parseAllergens(raw: readonly string[]): string[] {
   const found = new Set<string>();
   for (const part of raw.flatMap((item) => item.split(/[,;/&+]|\band\b|\bor\b/i))) {
     const phrase = words(part)
-      .replace(/\b(no|none|any|allergy|allergies|allergic|intolerant|intolerance|free|to|products?)\b/g, ' ')
+      .replace(/\b(no|none|nothing|null|any|allergy|allergies|allergic|intolerant|intolerance|free|to|products?)\b/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-    if (!phrase) continue;
-    const singular = singularise(phrase);
-    const names = ALLERGEN_ALIASES.get(phrase) ?? ALLERGEN_ALIASES.get(singular) ?? [singular];
+    // One letter is what is left of "N/A".
+    if (phrase.length < 2) continue;
+    const names = knownAllergens(phrase) ?? namedInside(phrase) ?? [singularise(phrase)];
     for (const name of names) found.add(name);
   }
   return [...found];
+}
+
+function knownAllergens(phrase: string): readonly string[] | undefined {
+  return ALLERGEN_ALIASES.get(phrase) ?? ALLERGEN_ALIASES.get(singularise(phrase));
+}
+
+/** The names we know among the words of a longer phrase. Two words at a time first, for "tree nuts". */
+function namedInside(phrase: string): string[] | undefined {
+  const all = phrase.split(' ');
+  const names: string[] = [];
+  for (let at = 0; at < all.length; at++) {
+    const next = all[at + 1];
+    const pair = next === undefined ? undefined : knownAllergens(`${all[at]} ${next}`);
+    const known = pair ?? knownAllergens(all[at]!);
+    names.push(...(known ?? []));
+    // In "cashew nuts" the second word adds nothing to the first, so it must not bring peanuts along.
+    if (pair || (known && next !== undefined && singularise(next) === 'nut')) at++;
+  }
+  return names.length > 0 ? names : undefined;
 }
 
 /** Lower case, letters and digits only, single spaces. */

@@ -145,7 +145,7 @@ function Conversation({ start, me, shop }: { start: Conversation; me: ProfileVie
         {count > 0 ? `${count} ${count === 1 ? 'item' : 'items'}, ${rupees(shop.cart!.total)}` : 'Cart and orders'}
       </button>
       {cartOpen && <div className="backdrop" onClick={() => setCartOpen(false)} />}
-      <CartPanel shop={shop} busy={busy} open={cartOpen} onClose={() => setCartOpen(false)} onSay={say} />
+      <CartPanel shop={shop} me={me} busy={busy} open={cartOpen} onClose={() => setCartOpen(false)} onSay={say} />
     </main>
   );
 }

@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { MAX_QUANTITY, parseAllergens, rupees, type Diet } from '../../shared/domain';
+import { MAX_QUANTITY, parseAllergens, rupees, strictest, type Diet } from '../../shared/domain';
 import type { AddToCartInput, CartView, PreviewInput } from '../../shared/schemas';
 import type { Db } from '../db/client';
 import {
@@ -18,7 +18,6 @@ import {
   assertAllowed,
   findConflict,
   limitsFor,
-  strictest,
   untrackedWarnings,
   type Limits,
 } from './guardrails';

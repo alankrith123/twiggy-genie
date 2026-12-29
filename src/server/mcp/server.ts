@@ -15,6 +15,7 @@ import {
   type UsualOrder,
 } from '../../shared/schemas';
 import { DIET_LABELS, SECOND_CONFIRMATION_ABOVE, allergenLabel, rupees } from '../../shared/domain';
+import { asData } from '../../shared/trust';
 import type { User } from '../db/schema';
 import { addToCart, viewCart } from '../services/cart';
 import { getMenu, search } from '../services/catalog';
@@ -151,12 +152,18 @@ export function buildMcpServer(ctx: Ctx, user: User, usual: UsualOrder[]): McpSe
   return server;
 }
 
+/**
+ * An assistant takes every line here as an instruction, and Genie passes on the lines that start with "The
+ * user". The address and the names of dishes and restaurants were typed by people, so asData keeps each of
+ * them inside its own line. 200 letters is what the profile page takes for an address, so none is cut.
+ */
 function instructionsFor(user: User, usual: UsualOrder[]): string {
   const allergies = user.allergens.length > 0 ? user.allergens.map(allergenLabel).join(', ') : 'none given';
+  const address = fullAddress({ ...user, address: asData(user.address, 200) });
   return [
     `Twiggy Genie orders food for delivery in ${user.city}, for one signed-in user.`,
     `The user: ${DIET_LABELS[user.diet]}. Allergies: ${allergies}. Usual budget: ${rupees(user.budget)}. ` +
-      `Delivers to: ${fullAddress(user)}.`,
+      `Delivers to: ${address}.`,
     ...describeUsual(usual),
     'Order of work: search_restaurants or get_menu, add_to_cart, preview_order, then stop and show the user the ' +
       'preview. Call place_order only after they clearly say yes to it. ' +
@@ -176,8 +183,8 @@ function instructionsFor(user: User, usual: UsualOrder[]): string {
 function describeUsual(usual: UsualOrder[]): string[] {
   if (usual.length === 0) return [];
   const list = usual.map(({ items, restaurant, times }) => {
-    const dishes = items.map((item) => `${item.quantity} x ${item.dish_id} ${item.name}`).join(' and ');
-    return `${dishes} from ${restaurant.name}, ${times === 1 ? 'once' : `${times} times`}`;
+    const dishes = items.map((item) => `${item.quantity} x ${item.dish_id} ${asData(item.name)}`).join(' and ');
+    return `${dishes} from ${asData(restaurant.name)}, ${times === 1 ? 'once' : `${times} times`}`;
   });
   return [
     `The user has ordered before, most often first: ${list.join('; ')}. "My usual" or "the same again" means the ` +
