@@ -142,9 +142,23 @@ describe('slips in tool calls', () => {
     expect(reply.calls.map((call: any) => call.output.isError ?? false)).toEqual([false, true, false, false]);
     expect(reply.calls[1].output.content[0].text).toContain('DISH_MISMATCH');
     // The model is told which dish that id is, so that it can put it right in the same turn.
-    expect(chat.model.seen[2]!.prompt).toContain('That id belongs to Idli Sambar, not to the dish that was named.');
+    expect(chat.model.seen[2]!.prompt).toContain('The name says Mysore Masala Dosa, but the id is that of Idli Sambar.');
     expect((await chat.cart()).items).toMatchObject([{ dish_id: 'D0001', quantity: 1 }]);
     expect((await chat.cart()).items).toHaveLength(1);
+  });
+
+  it('takes the dish when the model writes its id in front of the name', async () => {
+    const chat = await talk([
+      { tool: 'search_restaurants', input: { query: 'mysore masala dosa' } },
+      // The live site, an hour after the name check went live. The line of a result starts with the id, the
+      // model copied both, the check wanted the name alone, and the model gave up on the right dish.
+      { tool: 'add_to_cart', input: { dish: 'D0001 Mysore Masala Dosa', dish_id: 'D0001' } },
+      { tool: 'preview_order' },
+      { text: 'One Mysore Masala Dosa, ₹343. Shall I place this order?' },
+    ]);
+    const reply = await chat.say('a mysore masala dosa please');
+    expect(reply.calls.map((call: any) => call.output.isError ?? false)).toEqual([false, false, false]);
+    expect((await chat.cart()).items).toMatchObject([{ dish_id: 'D0001', quantity: 1 }]);
   });
 
   it('understands nulls, numbers as text and a cuisine in lower case', async () => {

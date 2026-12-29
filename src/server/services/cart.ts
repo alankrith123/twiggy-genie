@@ -55,10 +55,11 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Pr
     const { dish, restaurant } = await findDish(tx, input.dish_id);
     // A model wrote the id of one dish while it meant another: the id came from the wrong line of the result.
     // An id says nothing about what it stands for, so whoever names the dish too gets the two compared.
-    if (input.dish !== undefined && !isNameOf(input.dish, dish)) {
+    const named = input.dish === undefined ? undefined : await otherDishNamed(input.dish, dish, () => dishNames(tx));
+    if (named) {
       throw new RuleError(
         'DISH_MISMATCH',
-        `That id belongs to ${dish.name}, not to the dish that was named. Nothing was changed. Look at the ` +
+        `The name says ${named}, but the id is that of ${dish.name}. Nothing was changed. Look at the ` +
           'result again: take the dish_id and the name of the dish the user wants, both from the same entry.',
       );
     }
@@ -305,12 +306,49 @@ async function findDish(db: Db, rawId: string) {
 }
 
 /**
- * "chole bhature combo" is Chole Bhature (Combo): case and signs do not count. "Chole Bhature" is not. A
- * shorter name is another dish on most menus, often in the same restaurant, so only the whole name will do.
+ * The other dish that was named next to this dish's id, if there is one. It wants proof. The first version
+ * wanted the name and nothing else, and within the hour it refused the right dish on the live site: the
+ * model had written "D2106 Medu Vada", and after the refusal it gave up. So more words, fewer words and
+ * typing mistakes all pass. What does not pass is the whole name of another dish: "Chole Bhature (Combo)"
+ * with the id of a Rasmalai.
  */
-function isNameOf(said: string, dish: Dish): boolean {
-  const words = (name: string) => (name.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
-  return words(said) === words(dish.name);
+export async function otherDishNamed(
+  said: string,
+  dish: Pick<Dish, 'id' | 'name'>,
+  allNames: () => Promise<string[]>,
+): Promise<string | undefined> {
+  const words = (text: string): string[] => text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const own = words(dish.name);
+  // The result writes the id in front of the name, and a model copies the line as it stands.
+  const told = words(said).filter((word) => word !== dish.id.toLowerCase());
+  // The name itself, or fewer words of it. Nearly every call ends here, without the list of names.
+  if (told.every((word) => own.includes(word))) return undefined;
+
+  /** Where a name stands in the text, word after word. */
+  const places = (name: string[]) =>
+    told.flatMap((_, from) =>
+      name.every((word, i) => told[from + i] === word) ? [{ from, to: from + name.length }] : [],
+    );
+  // This dish can be named as well, with or without the part in brackets: Masala Dosa for a Masala Dosa (Combo).
+  const mine = [own, words(dish.name.replace(/\(.*/, ''))].flatMap(places);
+  const others = (await allNames())
+    .map((name) => ({ name, words: words(name) }))
+    .map((other) => ({ ...other, at: places(other.words) }))
+    // Another dish is named: its whole name is there, and it has a word that this dish's name does not have.
+    .filter((other) => other.at.length > 0 && other.words.some((word) => !own.includes(word)))
+    // And this dish is named nowhere else. "Medu Vada instead of Idli Sambar" is a Medu Vada, but in
+    // "Medu Vada (Large)" the two words are only a part of the other name.
+    .filter((other) =>
+      mine.every((part) => other.at.some((whole) => whole.from <= part.from && part.to <= whole.to)),
+    )
+    .sort((a, b) => b.words.length - a.words.length);
+  return others[0]?.name;
+}
+
+/** Every dish name in the shop, each of them once. */
+async function dishNames(db: Db): Promise<string[]> {
+  const rows = await db.selectDistinct({ name: dishes.name }).from(dishes).orderBy(asc(dishes.name));
+  return rows.map((row) => row.name);
 }
 
 async function removeItems(tx: Db, userId: string, dishIds?: string[]): Promise<void> {

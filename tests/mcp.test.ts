@@ -95,12 +95,15 @@ describe.each<ClientKind>(['current SDK', 'current SDK, newest protocol', 'old S
 
     const wrong = await mcp.call('add_to_cart', { dish: 'Mysore Masala Dosa', dish_id: 'D0005' });
     expect(wrong).toMatchObject({ isError: true, structured: undefined, data: { error: 'DISH_MISMATCH' } });
-    expect(wrong.data.message).toContain('That id belongs to Idli Sambar');
+    expect(wrong.data.message).toContain('The name says Mysore Masala Dosa, but the id is that of Idli Sambar.');
     expect((await mcp.call('view_cart')).data.items).toEqual([]);
 
     const right = await mcp.call('add_to_cart', { dish: 'Mysore Masala Dosa', dish_id: 'D0001' });
     expect(right.data.items).toMatchObject([{ dish_id: 'D0001', name: 'Mysore Masala Dosa' }]);
     expect(right.notes).toEqual([]);
+    // More than the name is no reason to refuse. A result line starts with the id, and a model copied both.
+    const copied = await mcp.call('add_to_cart', { dish: 'D0001 Mysore Masala Dosa', dish_id: 'D0001' });
+    expect(copied.data.items).toMatchObject([{ dish_id: 'D0001', quantity: 2 }]);
     await mcp.close();
   });
 });

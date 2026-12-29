@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rawRestaurants } from '../evals/dataset';
+import { rawDishes, rawRestaurant, rawRestaurants, type RawDish, type RawRestaurant } from '../evals/dataset';
 import { AddToCartInput, PreviewView } from '../src/shared/schemas';
+import { inWords } from '../src/server/agent/results';
 import { dishes, orders, restaurants, users, type User } from '../src/server/db/schema';
-import { addToCart, clearCart, lockCart, viewCart } from '../src/server/services/cart';
+import { addToCart, clearCart, lockCart, otherDishNamed, viewCart } from '../src/server/services/cart';
 import { startSimulator } from '../src/server/services/lifecycle';
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from '../src/server/services/orders';
 import { createWorld, pick, refusal, type World } from './helpers/world';
@@ -64,23 +65,136 @@ describe('cart', () => {
     expect(cart.restaurant?.restaurant_id).toBe(other.restaurant_id);
   });
 
-  it('changes nothing when the id is not the dish that was named', async () => {
+  it('changes nothing when the name is that of another dish', async () => {
     const user = await userWithCart();
     // What the live model did: it meant one dish, and wrote the id of the line above it.
     const error = await refusal(add(user, 'D0005', { dish: 'Mysore Masala Dosa' }));
     expect(error.code).toBe('DISH_MISMATCH');
-    expect(error.message).toContain('That id belongs to Idli Sambar, not to the dish that was named. Nothing was changed.');
-    // A shorter name is another dish on the same menu, so it does not stand for the longer one.
-    expect((await refusal(add(user, 'D0025', { dish: 'Mysore Masala Dosa' }))).code).toBe('DISH_MISMATCH');
+    expect(error.message).toContain(
+      'The name says Mysore Masala Dosa, but the id is that of Idli Sambar. Nothing was changed.',
+    );
+    // The large one is another dish than the plain one, also when its whole line was copied.
+    const larger = await refusal(add(user, 'D0001', { dish: 'D0025 Mysore Masala Dosa (Large): veg, spice 4' }));
+    expect(larger.message).toContain(
+      'The name says Mysore Masala Dosa (Large), but the id is that of Mysore Masala Dosa.',
+    );
     // Taking a dish out is checked in the same way.
     expect((await refusal(add(user, 'D0001', { dish: 'Idli Sambar', quantity: 0 }))).code).toBe('DISH_MISMATCH');
     expect((await viewCart(world.ctx, user)).items).toMatchObject([{ dish_id: 'D0001', quantity: 1 }]);
+  });
 
-    // Case, spaces and signs do not count, and a name that says nothing counts as none.
-    expect((await add(user, 'D0001', { dish: '  mysore MASALA dosa ' })).items[0]?.quantity).toBe(2);
-    expect((await add(user, 'd0025', { dish: 'mysore masala dosa large' })).items).toHaveLength(2);
+  it('takes the right dish however its name is written', async () => {
+    const user = await userWithCart();
+    const ways = [
+      // The live site, an hour after the first form of this check: refused, and the model gave up on the right dish.
+      'D0001 Mysore Masala Dosa',
+      '  mysore MASALA dosa ',
+      'D0001 Mysore Masala Dosa: ₹343, veg, spice 4, rated 4.1',
+      'Mysore Masala Dosa from Chaat Hub 1',
+      'Mysore Masala Dosa instead of the Idli Sambar',
+      'Mysore Dosa',
+      'Mysor Masla Dosa',
+      'D0001',
+    ];
+    for (const [done, dish] of ways.entries()) {
+      expect((await add(user, 'D0001', { dish })).items[0]?.quantity, dish).toBe(done + 2);
+    }
+    // Fewer words can be a shorter way to say it, so they are no proof of another dish.
+    expect((await add(user, 'd0025', { dish: 'Mysore Masala Dosa' })).items).toHaveLength(2);
+    // A name that says nothing counts as none.
     const left = await add(user, 'D0025', { dish: 'none', quantity: 0 });
     expect(left.items.map((item) => item.dish_id)).toEqual(['D0001']);
+  });
+
+  it('refuses no dish of the shop for the way its name was copied, and finds another dish', async () => {
+    const names = [...new Set(rawDishes.map((dish) => dish.name))].sort();
+    const other = (said: string, dish: RawDish) => otherDishNamed(said, dish, async () => names);
+    /** A menu with this one dish, as our own model reads it: the line of the restaurant, then the line of the dish. */
+    const read = (dish: RawDish, place: RawRestaurant) =>
+      inWords('get_menu', {
+        restaurant: {
+          restaurant_id: place.id,
+          name: place.name,
+          city: place.city,
+          cuisine: place.cuisine,
+          rating: place.rating,
+          is_open: place.is_open,
+          open_hours: '10:00-23:00',
+          distance_km: 2.4,
+        },
+        dishes: [
+          {
+            dish_id: dish.id,
+            name: dish.name,
+            price: dish.price,
+            veg_type: dish.veg_type,
+            jain_friendly: dish.jain_friendly,
+            spice_level: dish.spice_level,
+            allergens: dish.allergens,
+            rating: dish.rating,
+            eta_minutes: dish.prep_minutes + 15,
+          },
+        ],
+        blocked_dishes: [],
+      })!;
+    const line = (dish: RawDish) => read(dish, rawRestaurant.get(dish.restaurant_id)!).split('\n').at(-1)!;
+    /** "Pav Bhaji (Large)" as "Pav Bhaji". */
+    const short = (dish: RawDish) => dish.name.replace(/ \(.*/, '');
+    expect(line(rawDishes[0]!)).toMatch(/^D0001 Mysore Masala Dosa: ₹343, veg, spice 4, /);
+
+    // Every dish under its own id, with what stands around it in a result. The second way is the one that the
+    // live site refused.
+    const copied: ((dish: RawDish, place: RawRestaurant) => string)[] = [
+      (dish) => dish.name,
+      (dish) => `${dish.id} ${dish.name}`,
+      read,
+      (dish, place) => `${place.cuisine} ${short(dish)}, ${place.name}`,
+    ];
+    for (const dish of rawDishes) {
+      const place = rawRestaurant.get(dish.restaurant_id)!;
+      for (const way of copied) {
+        const said = way(dish, place);
+        if (await other(said, dish)) throw new Error(`${dish.id} ${dish.name} was refused, sent as: ${said}`);
+      }
+    }
+
+    // Every name written in another way: no signs, no size, a letter missing, a second dish in the sentence.
+    // In the order of the names, a dish stands next to its other sizes.
+    const one = names.map((name) => rawDishes.find((dish) => dish.name === name)!);
+    for (const [at, dish] of one.entries()) {
+      const second = one[(at + 1) % one.length]!.name;
+      const written = [
+        dish.name.toLowerCase().replace(/[()]/g, ''),
+        short(dish),
+        dish.name.slice(1),
+        `${dish.name} instead of ${second}`,
+        `${short(dish)} and ${second}`,
+      ];
+      for (const said of written) {
+        if (await other(said, dish)) throw new Error(`${dish.id} ${dish.name} was refused, sent as: ${said}`);
+      }
+    }
+
+    // The other way round: the name of another dish, alone and in its whole line, under this dish's id. Each
+    // name meets the five after it, which are its other sizes, and four from all over the list.
+    const words = (name: string) => name.toLowerCase().match(/[a-z]+/g)!;
+    const count = { found: 0, shorter: 0 };
+    for (const [at, wrong] of one.entries()) {
+      const texts = [wrong.name, line(wrong)];
+      for (const step of [1, 2, 3, 4, 5, 37, 85, 133, 181]) {
+        const dish = one[(at + step) % one.length]!;
+        // Only a name made of this dish's own words gets through: it can be a shorter way to say it.
+        const shorter = words(wrong.name).every((word) => words(dish.name).includes(word));
+        for (const said of texts) {
+          const named = await other(said, dish);
+          if (named !== (shorter ? undefined : wrong.name)) {
+            throw new Error(`${dish.id} ${dish.name}, sent as: ${said}. Found: ${named}`);
+          }
+        }
+        count[shorter ? 'shorter' : 'found'] += 1;
+      }
+    }
+    expect(count).toEqual({ found: 1886, shorter: 184 });
   });
 
   it('refuses closed restaurants, other cities and silly quantities', async () => {

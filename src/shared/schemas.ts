@@ -348,8 +348,8 @@ export const AddToCartInput = lenient(
       .max(100)
       .optional()
       .describe(
-        'The name of the dish, as the result writes it, e.g. Masala Dosa (Regular). Optional. If given, it has ' +
-          'to be the dish with that dish_id, or nothing changes: this catches an id taken from the wrong entry.',
+        'The name of the dish, as the result writes it, e.g. Masala Dosa (Regular). Optional. If it names ' +
+          'another dish than dish_id does, nothing changes: this catches an id taken from the wrong entry.',
       ),
     dish_id: z.string().trim().describe('From search_restaurants or get_menu, e.g. D0001'),
     quantity: z.coerce
