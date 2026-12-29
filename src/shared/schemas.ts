@@ -341,6 +341,16 @@ export type MenuInput = z.infer<typeof MenuInput>;
 
 export const AddToCartInput = lenient(
   {
+    // Before the id on purpose. An assistant that has just written the name looks for the id next to that name.
+    dish: z
+      .string()
+      .trim()
+      .max(100)
+      .optional()
+      .describe(
+        'The name of the dish, as the result writes it, e.g. Masala Dosa (Regular). Optional. If given, it has ' +
+          'to be the dish with that dish_id, or nothing changes: this catches an id taken from the wrong entry.',
+      ),
     dish_id: z.string().trim().describe('From search_restaurants or get_menu, e.g. D0001'),
     quantity: z.coerce
       .number()
@@ -370,8 +380,10 @@ export const AddToCartInput = lenient(
     tidyLimits(input);
     rename(input, ['id', 'item_id'], 'dish_id');
     rename(input, ['qty', 'count'], 'quantity');
-    // Some assistants fill in every field. An ordinary order must not fail over one that is only for swaps.
-    if (/^(null|none|n\/a|)$/i.test(String(input.replaces ?? '').trim())) delete input.replaces;
+    // Some assistants fill in every field. An ordinary order must not fail over one that it could have left out.
+    for (const name of ['dish', 'replaces']) {
+      if (/^(null|none|n\/a|)$/i.test(String(input[name] ?? '').trim())) delete input[name];
+    }
   },
 );
 export type AddToCartInput = z.infer<typeof AddToCartInput>;

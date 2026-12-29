@@ -149,6 +149,12 @@ describe('the tool trace', () => {
     expect(allergic).toContain('Refused: contains something you are allergic to');
     expect(allergic).toContain('Lemon Rice contains peanut (allergy).');
 
+    const message = 'That id belongs to Rasmalai (Large), not to the dish that was named. Nothing was changed.';
+    const mixedUp = show([call('add_to_cart', refused({ error: 'DISH_MISMATCH', message }))]);
+    expect(mixedUp).toContain('Stopped: Genie picked the wrong dish');
+    // Under the title, only the first sentence: the rest is for the assistant.
+    expect(mixedUp).toContain('<small>That id belongs to Rasmalai (Large), not to the dish that was named.</small>');
+
     const tooSoon = show([{ ...call('place_order', undefined), state: 'output-denied' }]);
     expect(tooSoon).toContain('Stopped: Genie has to ask you first');
   });

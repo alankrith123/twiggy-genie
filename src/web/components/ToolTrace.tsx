@@ -145,6 +145,7 @@ const REFUSALS: Partial<Record<RuleCode, string>> = {
   DIET_CONFLICT: 'Refused: against your diet',
   RESTAURANT_CLOSED: 'Refused: the restaurant is closed',
   OUT_OF_DELIVERY_AREA: 'Refused: too far away',
+  DISH_MISMATCH: 'Stopped: Genie picked the wrong dish',
   DIFFERENT_RESTAURANT: 'Stopped: your cart is from another restaurant',
   OVER_LIMIT: 'Stopped: over the price you set',
   SECOND_CONFIRMATION_REQUIRED: 'Stopped: above ₹2,000 needs a second yes',

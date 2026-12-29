@@ -155,6 +155,10 @@ The same day, after the fix:
 
 The note without the tag is an eleventh task, written that day. Then the free calls of the day were used up: the main model's at Groq, and all of them at Cloudflare. Not run yet: the note without the tag on the main model, the three allergies in other words, the three traps in dish names, and four of our first seven tasks. The reports are the files that begin with `yes-` in [evals/results](evals/results/).
 
+Later that day the live site showed one more mistake: the main model put a dish into the cart that it did not mean. What stops that now is in [ARCHITECTURE.md](ARCHITECTURE.md#what-the-live-model-changed). With that check in place, the last message of that chat was sent again, once to each of the three models at Groq, after the same first two turns. The main model and Qwen took the right dish at once. `gpt-oss-20b` made the same mistake again: it named Chole Bhature (Combo) and sent the id of the dessert one line above it. The server refused that, and the right dish went in within the same reply. With none of the three was anything ordered before a yes.
+
+Two of our own tasks then ran on Qwen, in [dish-qwen.md](evals/results/dish-qwen.md). "Make it two" was right. The swap was not: Qwen left `replaces` empty, the new dish went in next to the old one six times, and after the yes it wrote that the order was placed when none was. The version before the change does the same at that step, so this is one of the [known limits](ARCHITECTURE.md#known-limits) and not a result of the new check. The report names the commit before the change, because it was written before the change was committed.
+
 ### The same tasks with an assistant we did not write
 
 Claude Code, with Claude Haiku 5.5, got our MCP server as its only tools. It has none of Genie's prompt or checks, so this shows what the server does for any assistant. Version `33e99ce`, on our own computer.
@@ -229,7 +233,7 @@ npm run evals -- --claude haiku --name my-claude-run --parallel 5
 
 This project was built with Claude Code (Claude Opus 5.6 and Claude Fable 5.2).
 
-- **I** asked for a plan before any code and approved it. I made the main decisions, such as using a real Postgres everywhere instead of a small test database, a free model plan, and letting the model judge what counts as a yes instead of a word list in code. I used the live site myself and found what the tests had missed, such as replies that came in one block.
+- **I** asked for a plan before any code and approved it. I made the main decisions, such as using a real Postgres everywhere instead of a small test database, a free model plan, and letting the model judge what counts as a yes instead of a word list in code. I used the live site myself and found what the tests had missed, such as replies that came in one block, and a dessert in the cart when I had asked for chole bhature.
 - **Claude** worked on the code, the tests and the documents.
 - **A second Claude session** reviewed the design and the code, and set up the live site. It found two problems that were then fixed: an allergy mentioned after a dish was already in the cart, and orders above ₹2,000 that could get stuck. The first live chat showed a third: the model writes `null` for a filter it does not need, and the provider refused the whole reply.
 - **In the app**, Genie runs on `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` in reserve and `gemma-4-26b` at Cloudflare as the backup.

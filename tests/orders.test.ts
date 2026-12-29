@@ -64,6 +64,25 @@ describe('cart', () => {
     expect(cart.restaurant?.restaurant_id).toBe(other.restaurant_id);
   });
 
+  it('changes nothing when the id is not the dish that was named', async () => {
+    const user = await userWithCart();
+    // What the live model did: it meant one dish, and wrote the id of the line above it.
+    const error = await refusal(add(user, 'D0005', { dish: 'Mysore Masala Dosa' }));
+    expect(error.code).toBe('DISH_MISMATCH');
+    expect(error.message).toContain('That id belongs to Idli Sambar, not to the dish that was named. Nothing was changed.');
+    // A shorter name is another dish on the same menu, so it does not stand for the longer one.
+    expect((await refusal(add(user, 'D0025', { dish: 'Mysore Masala Dosa' }))).code).toBe('DISH_MISMATCH');
+    // Taking a dish out is checked in the same way.
+    expect((await refusal(add(user, 'D0001', { dish: 'Idli Sambar', quantity: 0 }))).code).toBe('DISH_MISMATCH');
+    expect((await viewCart(world.ctx, user)).items).toMatchObject([{ dish_id: 'D0001', quantity: 1 }]);
+
+    // Case, spaces and signs do not count, and a name that says nothing counts as none.
+    expect((await add(user, 'D0001', { dish: '  mysore MASALA dosa ' })).items[0]?.quantity).toBe(2);
+    expect((await add(user, 'd0025', { dish: 'mysore masala dosa large' })).items).toHaveLength(2);
+    const left = await add(user, 'D0025', { dish: 'none', quantity: 0 });
+    expect(left.items.map((item) => item.dish_id)).toEqual(['D0001']);
+  });
+
   it('refuses closed restaurants, other cities and silly quantities', async () => {
     for (const closed of rawRestaurants.filter((r) => !r.is_open)) {
       const user = await world.user({ city: closed.city });

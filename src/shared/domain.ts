@@ -45,6 +45,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 /** Why the server said no. The same codes reach every client: the web app, Genie and outside assistants. */
 export type RuleCode =
   | 'DISH_NOT_FOUND'
+  | 'DISH_MISMATCH'
   | 'RESTAURANT_NOT_FOUND'
   | 'ALLERGEN_CONFLICT'
   | 'DIET_CONFLICT'

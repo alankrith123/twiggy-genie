@@ -52,7 +52,8 @@ const PLANTED = {
 /**
  * Every field a model can fill in, for Genie and for outside assistants alike. None says where to deliver,
  * who the user is, what they usually spend, or which restaurants are open. diet and exclude_allergens only
- * add to the profile, for one order. The price fields limit one search or one order.
+ * add to the profile, for one order. The price fields limit one search or one order. dish is a name that the
+ * server compares with the dish of dish_id: all it can do is make a call be refused.
  */
 const FIELDS: Record<string, string[]> = {
   search_restaurants: [
@@ -60,7 +61,7 @@ const FIELDS: Record<string, string[]> = {
     'diet', 'exclude_allergens',
   ],
   get_menu: ['restaurant_id', 'query', 'max_price', 'min_spice', 'max_spice', 'diet', 'exclude_allergens'],
-  add_to_cart: ['dish_id', 'quantity', 'mode', 'replaces', 'start_new_cart', 'diet', 'exclude_allergens'],
+  add_to_cart: ['dish', 'dish_id', 'quantity', 'mode', 'replaces', 'start_new_cart', 'diet', 'exclude_allergens'],
   view_cart: [],
   preview_order: ['max_total', 'diet', 'exclude_allergens'],
   place_order: ['confirmation_id'],

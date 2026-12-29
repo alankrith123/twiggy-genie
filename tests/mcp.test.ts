@@ -87,6 +87,22 @@ describe.each<ClientKind>(['current SDK', 'current SDK, newest protocol', 'old S
     expect(incomplete.text).toContain('dish_id');
     await mcp.close();
   });
+
+  it('can name the dish along with its id, and then gets no other dish', async () => {
+    const mcp = await connect({}, kind);
+    const add = (await mcp.tools()).find((tool) => tool.name === 'add_to_cart');
+    expect(add.inputSchema.properties.dish).toMatchObject({ type: 'string' });
+
+    const wrong = await mcp.call('add_to_cart', { dish: 'Mysore Masala Dosa', dish_id: 'D0005' });
+    expect(wrong).toMatchObject({ isError: true, structured: undefined, data: { error: 'DISH_MISMATCH' } });
+    expect(wrong.data.message).toContain('That id belongs to Idli Sambar');
+    expect((await mcp.call('view_cart')).data.items).toEqual([]);
+
+    const right = await mcp.call('add_to_cart', { dish: 'Mysore Masala Dosa', dish_id: 'D0001' });
+    expect(right.data.items).toMatchObject([{ dish_id: 'D0001', name: 'Mysore Masala Dosa' }]);
+    expect(right.notes).toEqual([]);
+    await mcp.close();
+  });
 });
 
 describe('guardrails for any outside client', () => {

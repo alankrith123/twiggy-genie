@@ -23,7 +23,7 @@ export async function forModel<T extends ToolSet>(tools: T): Promise<T> {
       const copy = {
         ...tool,
         ...(short && { description: short.about }),
-        inputSchema: jsonSchema(loosen(schema, short?.fields)),
+        inputSchema: jsonSchema(loosen(schema, short?.fields, short?.always)),
         toModelOutput,
       };
       return [name, copy] as const;
@@ -51,15 +51,18 @@ const SPELLED_OUT: Record<string, string> = { '<=': ' at most ', '>=': ' at leas
  * get a few words, not the full manual the MCP server gives to outside assistants. How to use them
  * together is in GENIE_PROMPT. Fields left out here are not offered to the model. A tool left out here
  * keeps the server's own description.
+ *
+ * `always` names fields that our model has to fill in, though the server does not ask for them.
  */
-const IN_SHORT: Record<string, { about: string; fields: Record<string, string> }> = {
+const IN_SHORT: Record<string, { about: string; fields: Record<string, string>; always?: string[] }> = {
   search_restaurants: {
     about: 'Find dishes the user can order now. Diet, allergies, budget, city and opening hours are applied for you.',
     fields: {
       query: 'Only words for a dish, cuisine or restaurant, not for taste or price',
       max_price: 'Rupees for one dish',
       min_spice: '3 for "spicy", 4 for "very spicy"',
-      max_spice: '1 for "mild"',
+      // 1 for "mild" is in GENIE_PROMPT. Said once: its place here went to the dish name in add_to_cart.
+      max_spice: '',
       max_eta_minutes: '',
       min_rating: 'Of the restaurant, 0 to 5',
       sort: 'rating, price or fastest',
@@ -73,7 +76,11 @@ const IN_SHORT: Record<string, { about: string; fields: Record<string, string> }
   },
   add_to_cart: {
     about: 'Add a dish, change how many, swap it, or remove it with quantity 0.',
+    // The live model once sent the id of the line above the dish it meant, and a dessert went into the cart.
+    // Now it says the name first, and the server refuses a name and an id that are two different dishes.
+    always: ['dish'],
     fields: {
+      dish: 'Its name, as written',
       dish_id: '',
       quantity: '',
       mode: 'add or set',
@@ -106,8 +113,8 @@ const IN_SHORT: Record<string, { about: string; fields: Record<string, string> }
  * MCP server tidies such slips (`lenient` in shared/schemas.ts), but the call has to reach it first. So
  * anything optional may also be null or text here, and lists of choices are only described.
  */
-function loosen(schema: JSONSchema7, short?: Record<string, string>): JSONSchema7 {
-  const required = new Set(schema.required);
+function loosen(schema: JSONSchema7, short?: Record<string, string>, always: string[] = []): JSONSchema7 {
+  const required = new Set([...always, ...(schema.required ?? [])]);
   const given: Record<string, JSONSchema7 | boolean> = schema.properties ?? {};
   const properties = Object.entries(given)
     .filter(([name]) => !short || name in short || required.has(name))
@@ -130,6 +137,6 @@ function loosen(schema: JSONSchema7, short?: Record<string, string>): JSONSchema
   return {
     type: 'object',
     properties: Object.fromEntries(properties),
-    ...(schema.required && { required: schema.required }),
+    ...((schema.required || always.length > 0) && { required: [...required] }),
   };
 }

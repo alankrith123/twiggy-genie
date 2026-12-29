@@ -53,6 +53,15 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Pr
     await lockCart(tx, user.id);
     const cart = await readCart(tx, user.id, ctx.now());
     const { dish, restaurant } = await findDish(tx, input.dish_id);
+    // A model wrote the id of one dish while it meant another: the id came from the wrong line of the result.
+    // An id says nothing about what it stands for, so whoever names the dish too gets the two compared.
+    if (input.dish !== undefined && !isNameOf(input.dish, dish)) {
+      throw new RuleError(
+        'DISH_MISMATCH',
+        `That id belongs to ${dish.name}, not to the dish that was named. Nothing was changed. Look at the ` +
+          'result again: take the dish_id and the name of the dish the user wants, both from the same entry.',
+      );
+    }
 
     const { extraDiet, extraAllergens } = tighten(cart, input);
     const limits = limitsFor(user, { diet: extraDiet, allergens: extraAllergens });
@@ -293,6 +302,15 @@ async function findDish(db: Db, rawId: string) {
     );
   }
   return found;
+}
+
+/**
+ * "chole bhature combo" is Chole Bhature (Combo): case and signs do not count. "Chole Bhature" is not. A
+ * shorter name is another dish on most menus, often in the same restaurant, so only the whole name will do.
+ */
+function isNameOf(said: string, dish: Dish): boolean {
+  const words = (name: string) => (name.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+  return words(said) === words(dish.name);
 }
 
 async function removeItems(tx: Db, userId: string, dishIds?: string[]): Promise<void> {

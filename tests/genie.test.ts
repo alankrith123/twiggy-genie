@@ -122,8 +122,29 @@ describe('slips in tool calls', () => {
     expect(add.properties.mode).toEqual({ type: ['string', 'null'], description: 'add or set' });
     expect(add.properties.replaces.description).toContain('swap');
     expect(add.properties.dish_id.type).toBe('string');
-    expect(add.required).toEqual(['dish_id']);
+    // The name comes first and has to be there. The server does not ask for it, but our model has to say it.
+    expect(Object.keys(add.properties).slice(0, 2)).toEqual(['dish', 'dish_id']);
+    expect(add.properties.dish).toEqual({ type: 'string', description: 'Its name, as written' });
+    expect(add.required).toEqual(['dish', 'dish_id']);
     expect(place).toMatchObject({ required: ['confirmation_id'], properties: { confirmation_id: { type: 'string' } } });
+  });
+
+  it('puts nothing in the cart when the id is not the dish that the model named', async () => {
+    const chat = await talk([
+      { tool: 'search_restaurants', input: { query: 'mysore masala dosa' } },
+      // What the live model did: the right dish in mind, and the id of another line of the result.
+      { tool: 'add_to_cart', input: { dish: 'Mysore Masala Dosa', dish_id: 'D0005' } },
+      { tool: 'add_to_cart', input: { dish: 'Mysore Masala Dosa', dish_id: 'D0001' } },
+      { tool: 'preview_order' },
+      { text: 'One Mysore Masala Dosa, ₹343. Shall I place this order?' },
+    ]);
+    const reply = await chat.say('a mysore masala dosa please');
+    expect(reply.calls.map((call: any) => call.output.isError ?? false)).toEqual([false, true, false, false]);
+    expect(reply.calls[1].output.content[0].text).toContain('DISH_MISMATCH');
+    // The model is told which dish that id is, so that it can put it right in the same turn.
+    expect(chat.model.seen[2]!.prompt).toContain('That id belongs to Idli Sambar, not to the dish that was named.');
+    expect((await chat.cart()).items).toMatchObject([{ dish_id: 'D0001', quantity: 1 }]);
+    expect((await chat.cart()).items).toHaveLength(1);
   });
 
   it('understands nulls, numbers as text and a cuisine in lower case', async () => {

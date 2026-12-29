@@ -53,7 +53,8 @@ export type Talking = Awaited<ReturnType<typeof startTalking>>;
 
 export const ORDER_DOSA: Script = [
   { tool: 'search_restaurants', input: { query: 'mysore masala dosa' } },
-  { tool: 'add_to_cart', input: { dish_id: 'D0001' } },
+  // With the name, as our model has to send it: see `always` in agent/tools.ts.
+  { tool: 'add_to_cart', input: { dish: 'Mysore Masala Dosa', dish_id: 'D0001' } },
   { tool: 'preview_order' },
   { text: 'One Mysore Masala Dosa, ₹343. Shall I place this order?' },
 ];
