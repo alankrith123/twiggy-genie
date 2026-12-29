@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SECOND_CONFIRMATION_ABOVE, allergenLabel, rupees } from '../../shared/domain';
+import { SECOND_CONFIRMATION_ABOVE, allergenLabel, isTrackedAllergen, rupees } from '../../shared/domain';
 import type { CartView, PreviewView } from '../../shared/schemas';
 import { clock } from '../format';
 import { Icon, VegMark } from './ui';
@@ -21,6 +21,8 @@ interface Props {
 export function PreviewCard({ preview, waiting, cart, onSay }: Props) {
   const expired = useExpired(preview.expires_at);
   const changed = cart !== null && contents(cart) !== contents(preview);
+  // The dish data lists seven allergens. It says nothing about tomato, so nothing is "listed as free of" that.
+  const listed = preview.avoiding.filter(isTrackedAllergen);
 
   return (
     <section className="card preview" aria-label="Order preview">
@@ -44,9 +46,9 @@ export function PreviewCard({ preview, waiting, cart, onSay }: Props) {
         <b className="money">{rupees(preview.total)}</b>
       </p>
       <p className="muted">To {preview.address}</p>
-      {preview.avoiding.length > 0 && (
+      {listed.length > 0 && (
         <p className="safe">
-          <Icon name="shield" /> Listed as free of {preview.avoiding.map(allergenLabel).join(', ')}
+          <Icon name="shield" /> Listed as free of {listed.map(allergenLabel).join(', ')}
         </p>
       )}
       {waiting &&

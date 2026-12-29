@@ -91,6 +91,13 @@ function Cart({ cart, me, busy, onCart, onSay }: CartProps) {
   const askedFor = (dishId: string) => group.asked[dishId];
   // A limit that came with one order. No assistant can lift it, so that none can be talked into it. The user can.
   const stricter = cart.diet !== me.diet || cart.avoiding.some((name) => !me.allergens.includes(name));
+  // Someone who eats everything has no diet to keep to. "Only non-vegetarian" would be wrong.
+  const keepsTo = [
+    cart.diet !== 'nonveg' && `only ${DIET_LABELS[cart.diet]}`,
+    cart.avoiding.length > 0 && `nothing listed with ${cart.avoiding.map(allergenLabel).join(' or ')}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   async function change(work: Promise<CartView>) {
     setSaving(true);
@@ -114,10 +121,11 @@ function Cart({ cart, me, busy, onCart, onSay }: CartProps) {
           </button>
         )}
       </header>
-      <p className="safe">
-        <Icon name="shield" /> Only {DIET_LABELS[cart.diet]}
-        {cart.avoiding.length > 0 && `, nothing listed with ${cart.avoiding.map(allergenLabel).join(' or ')}`}
-      </p>
+      {keepsTo && (
+        <p className="safe">
+          <Icon name="shield" /> {keepsTo[0]!.toUpperCase() + keepsTo.slice(1)}
+        </p>
+      )}
       {stricter && (
         <p className="stricter">
           Stricter than your profile, for this order only.{' '}

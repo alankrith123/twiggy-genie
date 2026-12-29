@@ -30,7 +30,7 @@ export function dishList({ items }: { items: { quantity: number; name: string }[
 
 /** What the start page offers to someone who has ordered before, in the words it then sends to Genie. */
 export function usualIdea(usual: UsualOrder): string {
-  const opening = usual.times > 1 ? 'My usual' : 'The same as last time';
+  const opening = usual.times > 1 ? 'My usual' : usual.last ? 'The same as last time' : 'Once more';
   return `${opening}: ${dishList(usual)} from ${usual.restaurant.name}`;
 }
 

@@ -73,8 +73,10 @@ const WORDING: Record<string, Wording> = {
     busy: 'Searching',
     done(input, result: SearchResult) {
       const blocked = result.blocked.reduce((sum, group) => sum + group.dish_count, 0);
+      // What was applied, not only what was asked for: the profile, and what was said for this order before.
+      const without = result.filters?.avoiding ?? input.exclude_allergens;
       return {
-        title: `Searched for ${searchWords(input)}`,
+        title: `Searched for ${searchWords({ ...input, exclude_allergens: without })}`,
         outcome: [
           result.match_count > 0
             ? `${result.match_count} ${result.match_count === 1 ? 'dish fits' : 'dishes fit'}`
@@ -177,13 +179,17 @@ function describeCall(part: ToolPart): { tone: Tone; title: string; outcome?: st
   }
 }
 
+/** Best rated first goes without saying. */
+const FIRST: Record<string, string> = { price: 'cheapest first', fastest: 'fastest first', nearest: 'nearest first' };
+
 function searchWords(input: Input): string {
-  const { query, cuisine, max_price, min_spice, max_spice, max_eta_minutes, min_rating, diet } = input;
+  const { query, cuisine, max_price, min_spice, max_spice, max_eta_minutes, min_rating, diet, sort } = input;
   const without = [input.exclude_allergens ?? []].flat().map((name) => allergenLabel(String(name)));
   const what = [query && `“${query}”`, cuisine && `${cuisine} food`].filter(Boolean).join(', ') || 'dishes';
   return [
     what,
-    diet && String(diet),
+    // For someone who eats everything it is no filter, though a model writes it down.
+    diet && !/^non/i.test(String(diet)) && String(diet),
     Number(min_spice) >= 3 && 'spicy',
     // 0 counts as an answer here. The null or "" a model writes for "no limit" does not.
     max_spice != null && max_spice !== '' && Number(max_spice) <= 2 && 'mild',
@@ -191,6 +197,7 @@ function searchWords(input: Input): string {
     max_eta_minutes && `within ${max_eta_minutes} min`,
     min_rating && `rated ${min_rating}+`,
     without.length > 0 && `without ${without.join(', ')}`,
+    FIRST[String(sort)],
   ]
     .filter(Boolean)
     .join(', ');

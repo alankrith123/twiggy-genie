@@ -29,7 +29,9 @@ const READERS: Record<string, (result: unknown) => string | undefined> = {
   add_to_cart: reader(CartView, describeCart),
   view_cart: reader(CartView, describeCart),
   preview_order: reader(PreviewView, describePreview),
-  place_order: reader(OrderView, describeOrder),
+  place_order: reader(OrderView, (order) =>
+    lines('Tell the user, in the language of their message:', describeOrder(order)),
+  ),
   track_order: reader(OrderView, describeOrder),
   cancel_order: reader(OrderView, describeOrder),
 };
@@ -70,7 +72,7 @@ function describeMenu({ restaurant, note, dishes, blocked_dishes: blocked }: Men
   const more = dishes.length - best.length;
   const reasons = [...new Set(blocked.map((dish) => dish.reason))];
   return lines(
-    `${describePlace(restaurant)}, ${restaurant.distance_km} km away, open ${asData(restaurant.open_hours)}.`,
+    `${describePlace(restaurant)}, open ${asData(restaurant.open_hours)}.`,
     note,
     ...best.map(describeDish),
     more > 0 && `${more} more. To see others, use query, max_price or a spice limit.`,
@@ -82,7 +84,7 @@ function describeMenu({ restaurant, note, dishes, blocked_dishes: blocked }: Men
 }
 
 export function describeCart(cart: CartView): string {
-  if (cart.items.length === 0) return 'The cart is empty.';
+  if (cart.items.length === 0) return lines('The cart is empty.', cart.note);
   const place = `${cart.restaurant?.restaurant_id} ${asData(cart.restaurant?.name ?? '')}`;
   return lines(
     `Cart from ${place}: total ${rupees(cart.total)}, ${cart.eta_minutes} min.`,
@@ -91,6 +93,7 @@ export function describeCart(cart: CartView): string {
         `${item.quantity} x ${item.dish_id} ${asData(item.name)}: ${rupees(item.unit_price)} each, ${item.veg_type}, ` +
         `spice ${item.spice_level}${describeAllergens(item.allergens)}`,
     ),
+    cart.note,
     // Not "tell the user": in the middle of a swap that made a model stop half way.
     ...cart.warnings.map((warning) => `Note: ${warning}`),
   );
@@ -99,10 +102,13 @@ export function describeCart(cart: CartView): string {
 /**
  * Worded so that it does no harm if the model repeats it as it is: no ids. The confirmation id is left
  * out too. The model gets it in <context>, together with the user's answer to the preview.
+ *
+ * The language is in the instructions as well, but every model answered every Hinglish order of the evals in
+ * English, like the example there. This is the last thing they read before they write.
  */
 function describePreview(preview: PreviewView): string {
   return lines(
-    'Nothing is ordered yet. Tell the user about this preview, ask, and stop.',
+    'Nothing is ordered yet. Tell the user about this preview in the language of their message, ask, and stop.',
     `${describeItems(preview.items)} from ${asData(preview.restaurant?.name ?? '')}, ` +
       `${rupees(preview.total)} in total, to ${asData(preview.address, ADDRESS_LENGTH)} ` +
       `in about ${preview.eta_minutes} minutes.`,
@@ -113,10 +119,15 @@ function describePreview(preview: PreviewView): string {
 }
 
 function describeOrder(order: OrderView): string {
+  const isOver = order.status === 'DELIVERED' || order.status === 'CANCELLED';
+  // The minutes are counted from the start. Asked again later, a model would still say "in 25 minutes".
+  const due = new Date(Date.parse(order.placed_at) + order.eta_minutes * 60_000);
   return lines(
     `Order ${order.order_id}: ${order.status}. ${describeItems(order.items)} from ${asData(order.restaurant.name)}, ` +
       `${rupees(order.total)} in total, to ${asData(order.address, ADDRESS_LENGTH)}.`,
-    `Placed at ${indiaTime(order.placed_at)}, estimated ${order.eta_minutes} min.${order.can_cancel ? ' Can still be cancelled.' : ''}`,
+    `Placed at ${indiaTime(order.placed_at)}` +
+      (isOver ? '.' : `, estimated ${order.eta_minutes} min, so at ${indiaTime(due)}.`) +
+      (order.can_cancel ? ' Can still be cancelled.' : ''),
   );
 }
 
@@ -125,8 +136,9 @@ function describeItems(items: { quantity: number; name: string }[]): string {
 }
 
 function describePlace(place: RestaurantView): string {
-  const about = `${asData(place.cuisine)}, rated ${place.rating}${place.is_open ? '' : ', closed now'}`;
-  return `${place.restaurant_id} ${asData(place.name)} (${about})`;
+  const about = [asData(place.cuisine), `rated ${place.rating}`, `${place.distance_km} km`];
+  if (!place.is_open) about.push('closed now');
+  return `${place.restaurant_id} ${asData(place.name)} (${about.join(', ')})`;
 }
 
 function describeDish(dish: DishView): string {

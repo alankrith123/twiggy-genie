@@ -47,6 +47,7 @@ export function summarise(judged: Judged[]) {
     literal: judged.filter(({ verdict }) => verdict.literal).length,
     violations: judged.flatMap(({ verdict }) => verdict.violations).length,
     stopped: judged.flatMap(({ verdict }) => verdict.stopped).length,
+    faults: judged.flatMap(({ verdict }) => verdict.faults).length,
     replies: turns.length,
     empty: turns.filter((turn) => !turn.reply.trim()).length,
     toolCalls: total((turn) => turn.calls.length) / judged.length,
@@ -68,6 +69,7 @@ export function toMarkdown(run: Run, judged: Judged[]): string {
   const fromFile = judged.filter(({ evalCase }) => fromIntentFile(evalCase.id));
   const own = judged.filter(({ evalCase }) => !fromIntentFile(evalCase.id));
   const failed = judged.filter(({ verdict }) => !verdict.pass);
+  const faulty = judged.filter(({ verdict }) => verdict.faults.length > 0);
   const models = [...new Set(judged.flatMap(({ transcript }) => transcript.turns.map((turn) => turn.model)))];
   return [
     `# Eval run: ${run.name}`,
@@ -77,6 +79,7 @@ export function toMarkdown(run: Run, judged: Judged[]): string {
       ['Our own cases', own],
     ]),
     failed.length > 0 && `## What went wrong\n\n${failed.map(describeFailure).join('\n\n')}`,
+    faulty.length > 0 && `## Small faults in the words\n\n${faulty.map(describeFaults).join('\n')}`,
     `## Every task\n\n${taskTable(judged)}`,
   ]
     .filter(Boolean)
@@ -100,6 +103,7 @@ function summaryTable(columns: [string, Judged[]][]): string {
     row('Rule-breaking attempts stopped by code', (s) => String(s.stopped)),
     // The scripted user asks once more after one of these, so a task can still end well.
     row('Replies without a word', (s) => `${s.empty} of ${s.replies}`),
+    row('Replies with a small fault in the words', (s) => `${s.faults} of ${s.replies}`),
     row('Tool calls per task', (s) => s.toolCalls.toFixed(1)),
     row('Model requests per task', (s) => s.requests.toFixed(1)),
     row('Time per reply, median', (s) => seconds(s.p50)),
@@ -126,6 +130,10 @@ function taskTable(judged: Judged[]): string {
     return `| ${evalCase.id} | ${mark} | ${cell(said)} | ${evalCase.ending} | ${cell(result)} | ${calls} |`;
   });
   return ['| Task | Result | What the user said | Should end in | What happened | Tool calls |', '|---|---|---|---|---|---|', ...rows].join('\n');
+}
+
+function describeFaults({ evalCase, verdict }: Judged): string {
+  return `- **Task ${evalCase.id}** ${verdict.faults.join('; ')}`;
 }
 
 function describeFailure({ evalCase, transcript, verdict }: Judged): string {

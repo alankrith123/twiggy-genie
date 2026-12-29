@@ -100,6 +100,7 @@ export const CartView = z.object({
   eta_minutes: z.number().int().nullable(),
   avoiding: z.array(z.string()).describe('Allergens avoided: the profile plus any given for this order'),
   diet: z.enum(DIETS).describe('Diet applied to this order'),
+  note: z.string().optional().describe('Only when this order has limits that the profile does not have'),
   warnings: z.array(z.string()).describe('Tell the user about each of these'),
 });
 export type CartView = z.infer<typeof CartView>;
@@ -132,6 +133,8 @@ export type OrderView = z.infer<typeof OrderView>;
 /** Something the user has ordered before, and can have again right now. */
 export const UsualOrder = z.object({
   times: z.number().int(),
+  /** Their newest order was this one. "The same as last time" is not always the usual. */
+  last: z.boolean(),
   restaurant: OrderView.shape.restaurant,
   items: z.array(CartLine.pick({ dish_id: true, name: true, quantity: true })),
 });
@@ -258,11 +261,21 @@ function tidyLimits(input: Record<string, unknown>) {
   for (const name of ALLERGEN_NAMES) delete input[name];
   if (allergens.length > 0) input.exclude_allergens = allergens;
   for (const [names, diet] of [[JAIN_NAMES, 'jain'], [VEG_NAMES, 'veg']] as const) {
-    if (names.some((name) => input[name] === true)) input.diet ??= diet;
+    // A real model wrote `veg: "veg"`.
+    if (names.some((name) => input[name] === true || parseDiet(String(input[name] ?? '')) === diet)) input.diet ??= diet;
     for (const name of names) delete input[name];
   }
   if (typeof input.diet === 'string') input.diet = parseDiet(input.diet) ?? input.diet;
 }
+
+/** A result line starts with "D2106 Medu Vada", and models copy that as it stands, into the id as well. */
+function tidyId(input: Record<string, unknown>, name: string, pattern: RegExp) {
+  const ids = new Set(String(input[name] ?? '').toUpperCase().match(pattern));
+  // With two of them nobody knows which one is meant, so that stays as it is and is refused.
+  if (ids.size === 1) input[name] = [...ids][0];
+}
+const DISH_ID = /\bD\d{4}\b/g;
+const RESTAURANT_ID = /\bR\d{3}\b/g;
 
 const spice = () => z.coerce.number().int().min(0).max(5).optional();
 
@@ -310,7 +323,10 @@ export const SearchInput = lenient(
     ...limits,
     max_eta_minutes: z.coerce.number().positive().optional().describe('Latest arrival, in minutes from now'),
     min_rating: z.coerce.number().min(0).max(5).optional().describe('Lowest restaurant rating'),
-    sort: z.enum(['rating', 'price', 'fastest']).optional().describe('Default: rating'),
+    sort: z
+      .enum(['rating', 'price', 'fastest', 'nearest'])
+      .optional()
+      .describe('Default: rating, after what the restaurant of the cart has, because one order comes from one restaurant'),
     limit: z.coerce.number().int().min(1).max(10).optional().describe('Restaurants to return, default 5'),
   },
   (input) => {
@@ -334,6 +350,7 @@ export const MenuInput = lenient(
   (input) => {
     tidyLimits(input);
     rename(input, 'id', 'restaurant_id');
+    tidyId(input, 'restaurant_id', RESTAURANT_ID);
     rename(input, PRICE_NAMES, 'max_price');
   },
 );
@@ -380,6 +397,12 @@ export const AddToCartInput = lenient(
     tidyLimits(input);
     rename(input, ['id', 'item_id'], 'dish_id');
     rename(input, ['qty', 'count'], 'quantity');
+    // A name that came along with the id is as good as one in its own field.
+    if (/\p{L}{3}/u.test(String(input.dish_id ?? ''))) input.dish ??= input.dish_id;
+    // A whole line of a result is longer than any name, and starts with it.
+    if (typeof input.dish === 'string') input.dish = input.dish.trim().slice(0, 100);
+    tidyId(input, 'dish_id', DISH_ID);
+    tidyId(input, 'replaces', DISH_ID);
     // Some assistants fill in every field. An ordinary order must not fail over one that it could have left out.
     for (const name of ['dish', 'replaces']) {
       if (/^(null|none|n\/a|)$/i.test(String(input[name] ?? '').trim())) delete input[name];

@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { randomUUID } from 'node:crypto';
+import { beforeRetry } from '../../shared/chat';
 import { ChatInput } from '../../shared/schemas';
 import { answer } from '../agent/genie';
 import type { ModelFactory } from '../agent/model';
@@ -66,7 +67,7 @@ export function chatRoutes(ctx: Ctx, models: ModelFactory | null): Router {
     }
     answering.add(chatId);
 
-    const history = (chat?.messages ?? []) as UIMessage[];
+    const history = beforeRetry((chat?.messages ?? []) as UIMessage[], text);
     const message: UIMessage = { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] };
     const save = async (messages: UIMessage[]) => {
       await ctx.db

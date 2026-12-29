@@ -180,16 +180,20 @@ function instructionsFor(user: User, usual: UsualOrder[]): string {
   ].join('\n');
 }
 
-/** What an assistant needs to know for "my usual". Genie passes on the lines that start with "The user". */
+/** For "my usual" and "the same as last time". Genie passes on the lines that start with "The user". */
 function describeUsual(usual: UsualOrder[]): string[] {
   if (usual.length === 0) return [];
-  const list = usual.map(({ items, restaurant, times }) => {
+  const list = usual.map(({ items, restaurant, times, last }) => {
     const dishes = items.map((item) => `${item.quantity} x ${item.dish_id} ${asData(item.name)}`).join(' and ');
-    return `${dishes} from ${asData(restaurant.name)}, ${times === 1 ? 'once' : `${times} times`}`;
+    const often = times === 1 ? 'once' : `${times} times`;
+    return `${dishes} from ${asData(restaurant.name)}, ${often}${last ? ', and last' : ''}`;
   });
+  const again = usual.some(({ last }) => last)
+    ? '"the same as last time" the one that was last'
+    : 'and what they had last cannot be ordered now';
   return [
-    `The user has ordered before, most often first: ${list.join('; ')}. "My usual" or "the same again" means the ` +
-      'first one. If they have no idea what to eat, offer it.',
+    `The user has ordered before, most often first: ${list.join('; ')}. "My usual" means the first one, ${again}. ` +
+      'If they have no idea what to eat, offer the first one.',
   ];
 }
 

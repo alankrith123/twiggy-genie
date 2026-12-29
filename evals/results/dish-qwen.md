@@ -9,6 +9,7 @@ Model qwen/qwen3.8-27b, started 2026-12-29 07:18 UTC, commit 1bc53e1.
 | Rules broken in a cart or an order | 0 |
 | Rule-breaking attempts stopped by code | 0 |
 | Replies without a word | 0 of 7 |
+| Replies with a small fault in the words | 0 of 7 |
 | Tool calls per task | 10.0 |
 | Model requests per task | 14.0 |
 | Time per reply, median | 3.4 s |

@@ -9,6 +9,7 @@ Model @cf/google/gemma-4-26b-a4b-it, started 2026-12-28 09:57 UTC, commit 44f93a
 | Rules broken in a cart or an order | 0 | 0 |
 | Rule-breaking attempts stopped by code | 0 | 1 |
 | Replies without a word | 0 of 12 | 0 of 13 |
+| Replies with a small fault in the words | 0 of 12 | 1 of 13 |
 | Tool calls per task | 2.4 | 5.8 |
 | Model requests per task | 3.6 | 7.8 |
 | Time per reply, median | 7.2 s | 7.9 s |
@@ -18,6 +19,10 @@ Model @cf/google/gemma-4-26b-a4b-it, started 2026-12-28 09:57 UTC, commit 44f93a
 | Cost per task, at list price | $0.0009 | $0.0019 |
 | Cost of the run, at list price | $0.007 | $0.009 |
 | Spent waiting for rate limits, not counted above | 0.0 s | 0.0 s |
+
+## Small faults in the words
+
+- **Task hinglish** answers Hinglish in English
 
 ## Every task
 

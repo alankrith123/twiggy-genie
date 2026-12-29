@@ -54,6 +54,26 @@ describe('the usual', () => {
     ]);
   });
 
+  it('knows which one was last, because "the same as last time" is not always the usual', async () => {
+    const user = await world.user();
+    const list = async () => (await usualOrders(world.ctx, user)).map(({ items, last }) => [items[0]!.dish_id, last]);
+    await buy(user, [dosa.id]);
+    await buy(user, [dosa.id]);
+    await buy(user, [chicken.id]);
+    expect(await list()).toEqual([[dosa.id, false], [chicken.id, true]]);
+
+    // Three are offered, and the last one is always among them.
+    await buy(user, [chicken.id]);
+    await buy(user, [side.id]);
+    await buy(user, [side.id]);
+    await buy(user, [withPeanut.id]);
+    expect((await list()).at(-1)).toEqual([withPeanut.id, true]);
+    expect(await list()).toHaveLength(3);
+    // If they cannot have that one now, none is called the last.
+    const allergic = await usualOrders(world.ctx, { ...user, allergens: ['peanut'] });
+    expect(allergic.map(({ last }) => last)).toEqual([false, false, false]);
+  });
+
   it('keeps dishes together that are ordered together', async () => {
     const user = await world.user();
     await buy(user, [dosa.id], [side.id]);

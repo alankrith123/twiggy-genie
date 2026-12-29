@@ -22,6 +22,8 @@ export interface RawRestaurant {
   city: City;
   cuisine: string;
   description: string;
+  lat: number;
+  lng: number;
   rating: number;
   is_open: boolean;
 }

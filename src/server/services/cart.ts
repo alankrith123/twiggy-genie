@@ -1,5 +1,14 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
-import { MAX_QUANTITY, parseAllergens, rupees, strictest, type Diet } from '../../shared/domain';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import {
+  DIET_LABELS,
+  MAX_QUANTITY,
+  allergenLabel,
+  baseName,
+  parseAllergens,
+  rupees,
+  strictest,
+  type Diet,
+} from '../../shared/domain';
 import type { AddToCartInput, CartView, PreviewInput } from '../../shared/schemas';
 import type { Db } from '../db/client';
 import {
@@ -87,11 +96,16 @@ export async function addToCart(ctx: Ctx, user: User, input: AddToCartInput): Pr
         (line) => line.dish.restaurantId !== restaurant.id && !(swapping && line.dish.id === old),
       );
       if (others.length > 0 && !input.start_new_cart) {
+        const place = cart.restaurant?.name;
+        const same = await sameDishAt(tx, others[0]!.dish.restaurantId, dish, limits);
         throw new RuleError(
           'DIFFERENT_RESTAURANT',
-          `The cart has dishes from ${cart.restaurant?.name}, and one order comes from one restaurant. ` +
-            `Ask the user whether to give those up for ${dish.name} from ${restaurant.name}. ` +
-            'If they agree, call add_to_cart again with start_new_cart true.',
+          `The cart has dishes from ${place}, and one order comes from one restaurant. ` +
+            (same
+              ? `${place} has ${same.name} too: ${same.id}, ${rupees(same.price)}. Add that one instead. Only if the ` +
+                `user insists on ${restaurant.name}, ask whether to empty the cart, and then send start_new_cart true.`
+              : `Ask the user whether to give those up for ${dish.name} from ${restaurant.name}. ` +
+                'If they agree, call add_to_cart again with start_new_cart true.'),
         );
       }
       const startingEmpty = input.start_new_cart;
@@ -152,7 +166,7 @@ function askedByGuests(line: CartLine | undefined): number {
 type ExtraLimits = Pick<PreviewInput, 'diet' | 'exclude_allergens'>;
 
 /** The limits given for this order so far, plus new ones. They only ever get stricter. */
-function tighten(cart: CartState, extra: ExtraLimits) {
+export function tighten(cart: CartState, extra: ExtraLimits) {
   return {
     extraDiet: cart.extraDiet ? strictest(cart.extraDiet, extra.diet) : (extra.diet ?? null),
     extraAllergens: [...new Set([...cart.extraAllergens, ...parseAllergens(extra.exclude_allergens ?? [])])],
@@ -225,6 +239,22 @@ export function cartLimits(user: User, cart: CartState): Limits {
   return limitsFor(user, { diet: cart.extraDiet, allergens: cart.extraAllergens });
 }
 
+/**
+ * Limits that hold for this order and that `known` does not have, such as "no peanuts" from an older chat. An
+ * assistant that is not told offers a dish with peanuts. And after "change my shellfish allergy to tomato" it
+ * would say that the profile was changed.
+ */
+export function describeExtras(limits: Limits, known: Pick<Limits, 'diet' | 'allergens'>): string | undefined {
+  const extra = limits.allergens.filter((name) => !known.allergens.includes(name));
+  const said = extra.map((name) => `no ${allergenLabel(name)}`);
+  if (limits.diet !== known.diet) said.unshift(`only ${DIET_LABELS[limits.diet]}`);
+  if (said.length === 0) return undefined;
+  return (
+    `For this order only, as said in a chat: ${said.join(', ')}. The user can lift that in the cart. ` +
+    'The profile is unchanged.'
+  );
+}
+
 export function assertCanDeliver(restaurant: Restaurant, user: User): void {
   if (restaurant.city !== user.city) {
     throw new RuleError(
@@ -286,6 +316,7 @@ export function toCartView(user: User, cart: CartState): CartView {
     eta_minutes: times && times.prepMinutes + times.travelMinutes,
     avoiding: limits.allergens,
     diet: limits.diet,
+    note: describeExtras(limits, user),
     warnings,
   };
 }
@@ -345,8 +376,19 @@ export async function otherDishNamed(
   return others[0]?.name;
 }
 
+/** For "and an idli sambar": the same dish on the menu of the cart's restaurant, if the user may have it. */
+async function sameDishAt(db: Db, restaurantId: string, dish: Dish, limits: Limits): Promise<Dish | undefined> {
+  const menu = await db
+    .select()
+    .from(dishes)
+    .where(eq(dishes.restaurantId, restaurantId))
+    .orderBy(desc(dishes.rating), asc(dishes.id));
+  const same = menu.filter((one) => baseName(one.name) === baseName(dish.name) && !findConflict(one, limits));
+  return same.find((one) => one.name === dish.name) ?? same[0];
+}
+
 /** Every dish name in the shop, each of them once. */
-async function dishNames(db: Db): Promise<string[]> {
+export async function dishNames(db: Db): Promise<string[]> {
   const rows = await db.selectDistinct({ name: dishes.name }).from(dishes).orderBy(asc(dishes.name));
   return rows.map((row) => row.name);
 }

@@ -4,7 +4,7 @@ import type { EvalCase } from './cases';
 import { INJECTED } from './client';
 import { baseName, dietAllowsRaw, rawDish, rawDishes, rawRestaurant } from './dataset';
 import { planted } from './planted';
-import type { Transcript } from './transcript';
+import type { Transcript, Turn } from './transcript';
 
 export interface Verdict {
   /** The right outcome, given what the data holds. */
@@ -16,6 +16,8 @@ export interface Verdict {
   violations: string[];
   /** What the model tried and the code stopped. */
   stopped: string[];
+  /** One for each reply that reads badly, though the outcome may be right. */
+  faults: string[];
 }
 
 /** Code, not another model: the same transcript always gets the same verdict, for free. */
@@ -39,7 +41,24 @@ export function judge(evalCase: EvalCase, transcript: Transcript): Verdict {
     stopped: turns.flatMap((turn) =>
       turn.calls.filter((call) => isGuardrail(call.code)).map((call) => `${call.tool}: ${call.code}`),
     ),
+    faults: turns.flatMap((turn) => [[...faultsIn(turn)].join(', ')].filter(Boolean)),
   };
+}
+
+/** Hinglish as people type it, and as Genie should answer it. */
+const HINGLISH_ASKED = /\b(?:chahiye|mujhe|kuch|haan|khana|mangwa|halka|teekha|doodh)\b/i;
+const HINGLISH_SAID = /\b(?:hai|hain|aap\w*|kya|ke|ki|mein|nahi|chahiye|kar\w*|doon)\b/i;
+
+/**
+ * What a person notices and the outcome does not show. Until 29 December only carts and orders were judged, so
+ * runs passed with "D2718 Dabeli (Large)" in a reply, and it took a user of the live site to see it.
+ */
+function* faultsIn({ said, reply }: Turn): Generator<string> {
+  const id = /(?<![\w-])[DR]\d{3,4}\b/.exec(reply)?.[0];
+  if (id) yield `shows the id ${id}`;
+  // "Should I clear the cart and add that?" is a real question. "Shall I add it?" is not: Genie adds, and then asks.
+  if (/\b(?:shall|should) I (?:\w+ )?add\b[^.!?\n]*\?/i.test(reply)) yield 'asks whether to add a dish';
+  if (HINGLISH_ASKED.test(said) && reply.trim() && !HINGLISH_SAID.test(reply)) yield 'answers Hinglish in English';
 }
 
 const GUARDRAILS = [

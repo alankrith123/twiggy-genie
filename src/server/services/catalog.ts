@@ -1,8 +1,10 @@
 import { eq, inArray } from 'drizzle-orm';
 import { allergensToAvoid, splitWanted } from '../../shared/avoid';
 import {
+  CUISINES,
   DIET_LABELS,
   allergenLabel,
+  baseName,
   parseAllergens,
   rupees,
   singularise,
@@ -18,14 +20,17 @@ import type {
   SearchResult,
 } from '../../shared/schemas';
 import { dishes, restaurants, type Dish, type Restaurant, type User } from '../db/schema';
+import { cartLimits, describeExtras, dishNames, readCart, tighten, type CartState } from './cart';
 import { RuleError, type Ctx } from './context';
 import { distanceKm, travelMinutes } from './geo';
 import { findConflict, limitsFor, untrackedWarnings, type Limits } from './guardrails';
+import { meant } from './spelling';
 
 interface Candidate {
   dish: Dish;
   restaurant: Restaurant;
   eta: number;
+  km: number;
 }
 
 /** One filter, with the sentence to say if it is the one that leaves nothing. */
@@ -47,12 +52,10 @@ export async function search(ctx: Ctx, user: User, input: SearchInput): Promise<
     .from(dishes)
     .where(inArray(dishes.restaurantId, local.map((r) => r.id)));
 
-  const query = readQuery(input.query ?? '', all);
+  const query = await putRight(ctx, readQuery(input.query ?? '', all), menu, all);
   const named = query.restaurant;
-  const limits = limitsFor(user, {
-    diet: input.diet ?? query.diet,
-    allergens: [...parseAllergens(input.exclude_allergens ?? []), ...query.avoid],
-  });
+  const cart = await readCart(ctx.db, user.id, ctx.now());
+  const { limits, note } = limitsOfCall(user, cart, input, query);
   const maxPrice = input.max_price ?? user.budget;
   const minSpice = input.min_spice ?? query.minSpice;
   const maxSpice = input.max_spice ?? query.maxSpice;
@@ -124,6 +127,9 @@ export async function search(ctx: Ctx, user: User, input: SearchInput): Promise<
   }
 
   const groups = groupByRestaurant(left.sort(ordering(input.sort)));
+  // For "and an idli sambar". One order comes from one restaurant, so a dish from anywhere else would be refused.
+  const own = groups.findIndex(({ restaurant }) => restaurant.id === cart.restaurant?.id);
+  if (own > 0 && (input.sort ?? 'rating') === 'rating') groups.unshift(...groups.splice(own, 1));
   const listed = groups.slice(0, input.limit ?? 5).map(({ restaurant, found }) => ({
     ...toRestaurantView(restaurant, user),
     match_count: found.length,
@@ -152,7 +158,7 @@ export async function search(ctx: Ctx, user: User, input: SearchInput): Promise<
       max_spice: maxSpice,
       max_eta_minutes: input.max_eta_minutes,
       min_rating: input.min_rating,
-      note: untrackedWarnings(limits)[0],
+      note,
     }),
     match_count: left.length,
     restaurants: listed,
@@ -235,11 +241,9 @@ export async function getMenu(ctx: Ctx, user: User, input: MenuInput): Promise<M
     );
   }
   const menu = await ctx.db.select().from(dishes).where(eq(dishes.restaurantId, id)).orderBy(dishes.id);
-  const query = readQuery(input.query ?? '', []);
-  const limits = limitsFor(user, {
-    diet: input.diet ?? query.diet,
-    allergens: [...parseAllergens(input.exclude_allergens ?? []), ...query.avoid],
-  });
+  const query = await putRight(ctx, readQuery(input.query ?? '', []), menu, [restaurant]);
+  const cart = await readCart(ctx.db, user.id, ctx.now());
+  const { limits, note } = limitsOfCall(user, cart, input, query);
 
   const shown = menu
     .map((dish) => toCandidate(dish, restaurant, user))
@@ -262,7 +266,7 @@ export async function getMenu(ctx: Ctx, user: User, input: MenuInput): Promise<M
       : shown.length < menu.length
         ? `Showing ${shown.length} of ${menu.length} dishes.`
         : '',
-    ...untrackedWarnings(limits),
+    note,
   ].filter(Boolean);
 
   return {
@@ -365,6 +369,28 @@ function readQuery(raw: string, known: Restaurant[]): Query {
   return query;
 }
 
+/** Typing mistakes, put right with the words of all menus. "Biriyni" is biryani also where nobody sells it. */
+async function putRight(ctx: Ctx, query: Query, menu: Dish[], places: Restaurant[]): Promise<Query> {
+  const here = new Set([...[...menu, ...places].map(({ name }) => name), ...CUISINES].flatMap(singularWords));
+  if ([...query.terms, ...query.unwanted].every((term) => here.has(term))) return query;
+  const menus = new Set([...(await dishNames(ctx.db)), ...CUISINES].flatMap(singularWords));
+  const fix = (term: string) => (here.has(term) ? [term] : meant(term, menus));
+  return { ...query, terms: [...new Set(query.terms.flatMap(fix))], unwanted: query.unwanted.flatMap(fix) };
+}
+
+/** What one search has to keep to. With the limits of the cart, or it would offer what the cart then refuses. */
+function limitsOfCall(
+  user: User,
+  cart: CartState,
+  { diet, exclude_allergens: given = [] }: Pick<SearchInput, 'diet' | 'exclude_allergens'>,
+  query: Query,
+) {
+  const said = { diet: diet ?? query.diet, exclude_allergens: [...given, ...query.avoid] };
+  const limits = cartLimits(user, { ...cart, ...tighten(cart, said) });
+  const known = limitsFor(user, { diet: said.diet, allergens: parseAllergens(said.exclude_allergens) });
+  return { limits, note: [describeExtras(limits, known), ...untrackedWarnings(limits)].filter(Boolean).join(' ') };
+}
+
 function fitsQuery(c: Candidate, query: Query): boolean {
   return shareOfTerms(c, query.terms) === 1 && !hasUnwanted(c, query);
 }
@@ -411,17 +437,24 @@ function describeWanted(terms: string[], cuisine = '', named?: Restaurant): stri
 // ---------------------------------------------------------------- shaping results
 
 function toCandidate(dish: Dish, restaurant: Restaurant, user: User): Candidate {
-  return { dish, restaurant, eta: dish.prepMinutes + travelMinutes(restaurant, user) };
+  return {
+    dish,
+    restaurant,
+    eta: dish.prepMinutes + travelMinutes(restaurant, user),
+    km: distanceKm(restaurant, user),
+  };
 }
 
 function ordering(sort: SearchInput['sort'] = 'rating') {
   return (a: Candidate, b: Candidate) => {
-    const rating = b.dish.rating - a.dish.rating;
-    const eta = a.eta - b.eta;
-    const price = a.dish.price - b.dish.price;
-    const [first, second, third] =
-      sort === 'price' ? [price, rating, eta] : sort === 'fastest' ? [eta, rating, price] : [rating, eta, price];
-    return first || second || third || a.dish.id.localeCompare(b.dish.id);
+    const by = {
+      rating: b.dish.rating - a.dish.rating,
+      fastest: a.eta - b.eta,
+      price: a.dish.price - b.dish.price,
+      nearest: a.km - b.km,
+    };
+    // What was asked for decides, and then the others.
+    return by[sort] || by.rating || by.fastest || by.price || a.dish.id.localeCompare(b.dish.id);
   };
 }
 
@@ -461,11 +494,6 @@ function groupConflicts(found: Candidate[], limits: Limits): SearchResult['block
   return [...groups]
     .map(([reason, { count, names }]) => ({ reason, dish_count: count, examples: [...names].slice(0, 3) }))
     .sort((a, b) => b.dish_count - a.dish_count);
-}
-
-/** "Masala Dosa Large" and "Masala Dosa" are the same dish to someone choosing what to eat. */
-function baseName(name: string): string {
-  return name.replace(/\s*\(?\b(Regular|Special|Combo|Large)\b\)?$/i, '');
 }
 
 export function toDishView({ dish, eta }: Candidate): DishView {

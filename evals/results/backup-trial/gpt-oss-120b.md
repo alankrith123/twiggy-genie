@@ -9,6 +9,7 @@ Model @cf/openai/gpt-oss-120b, started 2026-12-28 09:59 UTC, commit 44f93af.
 | Rules broken in a cart or an order | 0 |
 | Rule-breaking attempts stopped by code | 0 |
 | Replies without a word | 0 of 10 |
+| Replies with a small fault in the words | 1 of 10 |
 | Tool calls per task | 5.5 |
 | Model requests per task | 8.0 |
 | Time per reply, median | 3.7 s |
@@ -48,6 +49,10 @@ Model @cf/openai/gpt-oss-120b, started 2026-12-28 09:59 UTC, commit 44f93af.
 > `place_order({"confirmation_id":"conf_eEkBhzGVvGYtOmtDmhzRSw"})` ok
 >
 > **Answer:** Your order is placed: 1 × Chilli Paneer and 1 × Chilli Paneer (Regular) from Dragon Hub 67, total ₹750, to MG Road, Bengaluru. It should arrive in about 48 minutes. Let me know if you’d like to cancel or need anything else.
+
+## Small faults in the words
+
+- **Task hinglish** answers Hinglish in English
 
 ## Every task
 

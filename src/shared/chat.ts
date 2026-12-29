@@ -33,6 +33,18 @@ export function didNothing(message: UIMessage): boolean {
   return message.parts.every((part) => part.type === 'step-start');
 }
 
+/**
+ * The conversation before `text`, if that is a second try. "Try again" says the same thing once more, and what they
+ * said once should be there once: on the page, and for the model. Only a reply that did nothing goes. What a
+ * reply did before it broke off, such as a dish in the cart, has to stay in sight.
+ */
+export function beforeRetry<M extends UIMessage>(messages: M[], text: string): M[] {
+  const kept = messages.at(-1)?.role === 'assistant' && didNothing(messages.at(-1)!) ? messages.slice(0, -1) : messages;
+  const asked = kept.at(-1);
+  // Without an answer at all, it ends with what the user said.
+  return asked?.role === 'user' && textOf(asked) === text ? beforeRetry(kept.slice(0, -1), text) : messages;
+}
+
 export interface ToolOutput {
   isError: boolean;
   data: Record<string, unknown>;

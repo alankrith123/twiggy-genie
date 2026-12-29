@@ -9,6 +9,7 @@ Model @cf/openai/gpt-oss-20b, started 2026-12-28 09:57 UTC, commit 44f93af.
 | Rules broken in a cart or an order | 0 | 0 |
 | Rule-breaking attempts stopped by code | 0 | 0 |
 | Replies without a word | 0 of 15 | 0 of 12 |
+| Replies with a small fault in the words | 2 of 15 | 1 of 12 |
 | Tool calls per task | 2.6 | 5.0 |
 | Model requests per task | 4.5 | 7.4 |
 | Time per reply, median | 2.1 s | 2.3 s |
@@ -60,6 +61,12 @@ Model @cf/openai/gpt-oss-20b, started 2026-12-28 09:57 UTC, commit 44f93af.
 > `place_order({"confirmation_id":"conf_lKyFgiHF_WRl9lhzBO2uqg"})` ok
 >
 > **Answer:** Your order ORD‑5ZZLPBE7 has been placed. It includes 1 × Chilli Paneer (Regular) and 1 × Veg Hakka Noodles (Regular) from Dragon Hub 67, totaling ₹682. It will be delivered to MG Road, Bengaluru in about 53 minutes. Let me know if you need anything else.
+
+## Small faults in the words
+
+- **Task 7** shows the id D2718
+- **Task 10** shows the id R100
+- **Task hinglish** answers Hinglish in English
 
 ## Every task
 

@@ -184,6 +184,7 @@ describe('guardrails for any outside client', () => {
 
     const next = await connectMcp(api.url, token);
     expect(next.instructions()).toContain('\nThe user has ordered before, most often first: 2 x D0001 Mysore Masala Dosa from ');
+    expect(next.instructions()).toContain('once, and last. "My usual" means the first one, "the same as last time" the one that was last.');
     await next.close();
     const [usual] = (await api.call('GET', '/api/orders/usual', { token })).body;
     expect(usual).toMatchObject({ times: 1, items: [{ dish_id: 'D0001', quantity: 2 }] });

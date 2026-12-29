@@ -66,6 +66,18 @@ function show(parts: object[], { now = cart, orders = [] }: { now?: CartView; or
   return renderToStaticMarkup(createElement(Message, { message, pending, cart: now, orders, onSay: () => {} }));
 }
 
+it('shows no gap for a reply that failed before it said anything', () => {
+  expect(show([])).toBe('');
+  expect(show([{ type: 'step-start' }])).toBe('');
+});
+
+it('calls a dish free of something only if the dish data says so', () => {
+  // "Listed as free of tomato" stood right next to "Dish data does not cover tomato".
+  const card = (avoiding: string[]) => show([call('preview_order', succeeded({ ...preview, avoiding }))]);
+  expect(card(['shellfish', 'tree_nut', 'tomato'])).toContain('Listed as free of shellfish, tree nut<');
+  expect(card(['tomato'])).not.toContain('Listed as free of');
+});
+
 it('lets a visitor in as the example on the start page', () => {
   expect(ProfileInput.parse(GUEST)).toEqual(GUEST);
   expect(GUEST).toMatchObject({ diet: 'veg', allergens: ['peanut'], budget: 500, city: 'Bengaluru' });
@@ -128,12 +140,22 @@ describe('the tool trace', () => {
     expect(html).toContain('12 dishes fit, 3 kept out for your diet or allergies');
   });
 
+  it('names every allergen that was kept out, and what comes first', () => {
+    const filters = { avoiding: ['shellfish', 'peanut'] };
+    const html = show([
+      call('search_restaurants', succeeded({ match_count: 70, blocked: [], filters }), { exclude_allergens: ['shellfish'], sort: 'nearest' }),
+    ]);
+    expect(html).toContain('Searched for dishes, without shellfish, peanut, nearest first<');
+  });
+
   it('leaves out a filter the model sent empty', () => {
     const titleFor = (input: object) =>
       show([call('search_restaurants', succeeded({ match_count: 1, blocked: [] }), input)]);
     expect(titleFor({ min_spice: 3, max_spice: null, max_price: null })).toContain('Searched for dishes, spicy<');
     expect(titleFor({ min_spice: '', max_spice: '' })).toContain('Searched for dishes<');
     expect(titleFor({ max_spice: 0 })).toContain('Searched for dishes, mild<');
+    expect(titleFor({ diet: 'nonveg' })).toContain('Searched for dishes<');
+    expect(titleFor({ diet: 'vegetarian' })).toContain('Searched for dishes, vegetarian<');
   });
 
   it('calls a swap a swap', () => {
@@ -180,9 +202,11 @@ describe('an order in the chat', () => {
 });
 
 it('offers to order the same as before', () => {
-  const usual = { times: 1, restaurant: cart.restaurant!, items: cart.items };
+  const usual = { times: 1, last: true, restaurant: cart.restaurant!, items: cart.items };
   expect(usualIdea(usual)).toBe('The same as last time: 2 × Mysore Masala Dosa from Chaat Hub 1');
   expect(usualIdea({ ...usual, times: 2 })).toBe('My usual: 2 × Mysore Masala Dosa from Chaat Hub 1');
+  // What they had last is from a place that is closed now, for example.
+  expect(usualIdea({ ...usual, last: false })).toBe('Once more: 2 × Mysore Masala Dosa from Chaat Hub 1');
 });
 
 describe('a limit that came with one order', () => {
@@ -198,6 +222,16 @@ describe('a limit that came with one order', () => {
         onSay: () => {},
       }),
     );
+
+  it('says what the cart keeps to, in words that are true for people who eat meat', () => {
+    vi.stubGlobal('sessionStorage', { getItem: () => null });
+    const line = (now: Partial<CartView>) => /class="safe">.*?<\/svg> ([^<]+)</.exec(panel({ ...cart, ...now }, { diet: now.diet!, allergens: [] }))?.[1];
+    expect(line({ diet: 'veg', avoiding: ['peanut'] })).toBe('Only vegetarian, nothing listed with peanut');
+    // The live site said "Only non-vegetarian", next to a rasmalai.
+    expect(line({ diet: 'nonveg', avoiding: ['shellfish', 'peanut'] })).toBe('Nothing listed with shellfish or peanut');
+    expect(line({ diet: 'nonveg', avoiding: [] })).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
 
   it('can be lifted by the user, also when nothing is left in the cart', () => {
     vi.stubGlobal('sessionStorage', { getItem: () => null });

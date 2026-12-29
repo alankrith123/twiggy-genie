@@ -1,4 +1,6 @@
+import { desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { users } from '../src/server/db/schema';
 import { ORDER_DOSA, placeApproved, startTalking, type Talking } from './helpers/talk';
 import { pick } from './helpers/world';
 
@@ -37,6 +39,36 @@ it('is sent to look something up only once, so that it cannot go round in circle
   const chat = await talk([claim, { tool: 'view_cart' }, claim, claim]);
   expect((await chat.say('what does delivery cost?')).words).toBe('Delivery costs ₹85.');
   expect(chat.model.seen.map((seen) => seen.toolChoice)).toEqual(['auto', 'required', 'auto', 'auto']);
+});
+
+it('shows no ids, however the model wrote them', async () => {
+  // Real replies of gpt-oss-20b, on the live site and in the evals. A model sends its words in pieces.
+  const chat = await talk([
+    { text: ['A few close ones:\n\n- D27', '18 Dab', 'eli (Large) – ₹92.\n', '- **D2106 Medu', ' Vada** – ₹341.'] },
+    { text: 'Schezwan Fried Rice (Combo) – ₹184, from R120 Urban Point 120.' },
+    { text: 'Medu Vada (D2106) or Rasmalai [D2556]?' },
+  ]);
+  const prices = 'anything for 92, 184 or 341?';
+  const words = [(await chat.say(prices)).words, (await chat.say(prices)).words, (await chat.say(prices)).words];
+  expect(words).toEqual([
+    'A few close ones:\n\n- Dabeli (Large) – ₹92.\n- **Medu Vada** – ₹341.',
+    'Schezwan Fried Rice (Combo) – ₹184, from Urban Point 120.',
+    'Medu Vada or Rasmalai?',
+  ]);
+  // So the next model does not find one to copy either.
+  expect(chat.model.seen.at(-1)!.prompt).not.toMatch(/D2718|D2106|R120/);
+});
+
+it('leaves order numbers alone, an id that stands for itself, and a flat number', async () => {
+  const text = 'Order ORD-D1234 KQ7M goes to D1204 Sunrise Towers, block R204 Green Park. R041 is in Pune.';
+  const chat = await talk([{ text }, { text: 'D2106 Medu Vada to D1204 Sunrise Towers.' }]);
+  const [user] = await api.world.ctx.db.select().from(users).orderBy(desc(users.createdAt)).limit(1);
+  await api.world.ctx.db
+    .update(users)
+    .set({ address: 'D1204 Sunrise Towers, block R204 Green Park' })
+    .where(eq(users.id, user!.id));
+  expect((await chat.say('where is it?')).words).toBe(text);
+  expect((await chat.say('and now?')).words).toBe('Medu Vada to D1204 Sunrise Towers.');
 });
 
 it('may say from which total it asks twice', async () => {

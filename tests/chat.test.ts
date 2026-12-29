@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { APICallError } from 'ai';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { textOf } from '../src/shared/chat';
+import { beforeRetry, textOf } from '../src/shared/chat';
 import { startServer } from './helpers/server';
 import { ORDER_DOSA, placeApproved, startTalking, type Talking } from './helpers/talk';
 
@@ -166,6 +166,41 @@ describe('the conversation', () => {
     log.mockRestore();
     expect((await chat.say('yes')).words).toBe('Ordered!');
     expect(await chat.orders()).toHaveLength(1);
+  });
+
+  it('has a message once, however often it was tried again', async () => {
+    // The live site was busy, and "Medu Vada that u suggested" stood there once more for each "Try again".
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gone = { fails: new Error('gone') };
+    const chat = await talk([...ORDER_DOSA, gone, gone, placeApproved, { text: 'Ordered!' }]);
+    await chat.say('a mysore masala dosa please');
+    await chat.say('go for it bro');
+    await chat.say('go for it bro');
+    log.mockRestore();
+    // The preview is still the last thing that Genie said, so they need not be asked again.
+    const { words, messages } = await chat.say('go for it bro');
+    expect(words).toBe('Ordered!');
+    expect(messages.map((message: any) => message.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
+    expect(chat.model.seen.at(-1)!.prompt.split('go for it bro')).toHaveLength(2);
+    expect(await chat.orders()).toHaveLength(1);
+  });
+
+  it('keeps what a reply did before it broke off, and a message that was answered', () => {
+    const says = (text: string) => ({ id: text, role: 'user' as const, parts: [{ type: 'text' as const, text }] });
+    const answer = { id: 'a', role: 'assistant' as const, parts: [{ type: 'text' as const, text: 'Done.' }] };
+    const nothing = { ...answer, parts: [] };
+    const added = { ...answer, parts: [{ type: 'dynamic-tool', toolName: 'add_to_cart' } as never] };
+    const past = [says('a dosa'), answer];
+    expect(beforeRetry([...past, says('one more'), nothing, says('one more'), nothing], 'one more')).toEqual(past);
+    // The server stopped in the middle, so there is no reply at all.
+    expect(beforeRetry([...past, says('one more')], 'one more')).toEqual(past);
+    for (const kept of [
+      [...past, says('one more'), added],
+      [...past, says('one more'), answer],
+      [...past, says('two more'), nothing],
+    ]) {
+      expect(beforeRetry(kept, 'one more')).toBe(kept);
+    }
   });
 
   it('needs a model key, but the shop works without one', async () => {

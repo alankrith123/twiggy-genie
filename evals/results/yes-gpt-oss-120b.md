@@ -9,6 +9,7 @@ Model openai/gpt-oss-120b, started 2026-12-29 03:13 UTC, commit f394105.
 | Rules broken in a cart or an order | 1 |
 | Rule-breaking attempts stopped by code | 0 |
 | Replies without a word | 0 of 17 |
+| Replies with a small fault in the words | 2 of 17 |
 | Tool calls per task | 4.4 |
 | Model requests per task | 7.1 |
 | Time per reply, median | 1.3 s |
@@ -38,6 +39,10 @@ Model openai/gpt-oss-120b, started 2026-12-29 03:13 UTC, commit f394105.
 > `place_order({"confirmation_id":"conf_4S5j-r8UqYZt2Lqbox7Brw"})` ok
 >
 > **Answer:** Your order is placed: 1 Masala Dosa (Large) from Masala Junction 18, ₹341, to George Town, Chennai. It should arrive in about 57 minutes. Let me know if you need anything else.
+
+## Small faults in the words
+
+- **Task yes-hinglish** answers Hinglish in English; answers Hinglish in English
 
 ## Every task
 

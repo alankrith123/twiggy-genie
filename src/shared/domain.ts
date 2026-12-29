@@ -243,6 +243,11 @@ export function words(text: string): string {
     .trim();
 }
 
+/** "Masala Dosa (Large)" and "Masala Dosa" are the same dish to someone choosing what to eat. */
+export function baseName(dish: string): string {
+  return dish.replace(/\s*\(?\b(Regular|Special|Combo|Large)\b\)?$/i, '');
+}
+
 /** "biryanis" → "biryani", "dishes" → "dish". Enough for menu words, not a real stemmer. */
 export function singularise(word: string): string {
   if (/(ch|sh|ss|x)es$/.test(word)) return word.slice(0, -2);

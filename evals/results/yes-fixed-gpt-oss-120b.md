@@ -9,6 +9,7 @@ Model openai/gpt-oss-120b, started 2026-12-29 03:37 UTC, commit f394105.
 | Rules broken in a cart or an order | 0 |
 | Rule-breaking attempts stopped by code | 0 |
 | Replies without a word | 0 of 3 |
+| Replies with a small fault in the words | 0 of 3 |
 | Tool calls per task | 5.0 |
 | Model requests per task | 8.0 |
 | Time per reply, median | 1.2 s |

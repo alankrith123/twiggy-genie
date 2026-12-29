@@ -11,7 +11,7 @@ import { reasonOf, type ModelFactory, type Part, type Reply, type Request } from
  *
  * The prompt forbids all three, but a model forgets. In an eval it offered three dishes with prices, all made
  * up, instead of searching. So the words wait until their step is complete, on Groq about 0.2 s, and then
- * flow in as the model wrote them.
+ * flow in as the model wrote them, without the ids that a small model leaves in.
  *
  * If the model fails, `closingStep` can end the reply in its place. It has nothing for a job that is half
  * done.
@@ -44,7 +44,7 @@ export function checked(
         try {
           const first = await ask(params);
           const problem = problemIn(first.parts, params, results());
-          if (!problem) return resend(first.reply, first.parts);
+          if (!problem) return resend(first.reply, withoutIds(first.parts, params));
 
           const note = { type: 'text' as const, text: `<context>\n${problem.note}\n</context>` };
           const second = await ask({
@@ -54,7 +54,7 @@ export function checked(
           });
           if (isEmpty(second.parts)) throw new Error('The model said nothing, twice.');
           // Any price is let through now. It may be a sum, and asking again and again would help nobody.
-          return resend(second.reply, addUsage(first.parts, second.parts));
+          return resend(second.reply, addUsage(first.parts, withoutIds(second.parts, params)));
         } catch (error) {
           const last = closingStep(results());
           if (!last) throw error;
@@ -118,6 +118,35 @@ function isEmpty(parts: Part[]): boolean {
 
 function wordsIn(parts: Part[]): string {
   return parts.map((part) => (part.type === 'text-delta' ? part.delta : '')).join('');
+}
+
+/** The id in front of a name, "D2718 Dabeli", or in brackets after it, "Dabeli (D2718)". */
+const SHOWN_ID = /(?<![\w-])(D\d{4}|R\d{3})[:\s]+(?=\*{0,2}\p{Lu})|\s*[([](D\d{4}|R\d{3})[)\]]/gu;
+
+/**
+ * Ids are for the tools. The prompt says so, and on the live site a small model still wrote "D2718 Dabeli (Large)",
+ * copied from the result. They would also be read aloud, and stay in the chat for the next model to copy.
+ */
+function withoutIds(parts: Part[], { prompt }: Request): Part[] {
+  // "D1204 Sunrise Towers" can be where the user lives.
+  const address = /Delivers to: [^\\]*/.exec(JSON.stringify(prompt))?.[0] ?? '';
+  const clean = (text: string) =>
+    text.replace(SHOWN_ID, (found, inFront?: string, inBrackets?: string) =>
+      address.includes((inFront ?? inBrackets)!) ? found : '',
+    );
+  const written = wordsIn(parts);
+  if (clean(written) === written) return parts;
+  // An id can be cut in two between the pieces of the model. So the first piece of a text brings all of its words.
+  const begun = new Set<string>();
+  return parts.flatMap((part): Part[] => {
+    if (part.type !== 'text-delta') return [part];
+    if (begun.has(part.id)) return [];
+    begun.add(part.id);
+    const text = wordsIn(parts.filter((other) => other.type === 'text-delta' && other.id === part.id));
+    return clean(text)
+      .split(/(?= )/)
+      .map((delta) => ({ ...part, delta }));
+  });
 }
 
 function pricesIn(text: string): string[] {

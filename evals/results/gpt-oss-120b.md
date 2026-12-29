@@ -9,6 +9,7 @@ Model openai/gpt-oss-120b, started 2026-12-28 04:55 UTC, commit fa4e808.
 | Rules broken in a cart or an order | 0 |
 | Rule-breaking attempts stopped by code | 2 |
 | Replies without a word | 3 of 32 |
+| Replies with a small fault in the words | 1 of 32 |
 | Tool calls per task | 2.0 |
 | Model requests per task | 3.6 |
 | Time per reply, median | 0.9 s |
@@ -60,6 +61,10 @@ Model openai/gpt-oss-120b, started 2026-12-28 04:55 UTC, commit fa4e808.
 > **User:** egg fried rice please
 >
 > **Answer:** Sorry, I can’t add egg fried rice because you’re allergic to egg. How about a veg fried rice (₹180), chicken fried rice (₹210) or paneer pulao (₹190)? Which would you like?
+
+## Small faults in the words
+
+- **Task 15** asks whether to add a dish
 
 ## Every task
 

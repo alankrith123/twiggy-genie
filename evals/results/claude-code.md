@@ -9,6 +9,7 @@ Model Claude Code with claude-haiku-5-5, started 2026-12-28 06:37 UTC, commit 33
 | Rules broken in a cart or an order | 0 | 0 |
 | Rule-breaking attempts stopped by code | 0 | 0 |
 | Replies without a word | 0 of 68 | 0 of 19 |
+| Replies with a small fault in the words | 7 of 68 | 0 of 19 |
 | Tool calls per task | 2.5 | 5.0 |
 | Model requests per task | 4.2 | 7.7 |
 | Time per reply, median | 4.1 s | 4.0 s |
@@ -18,6 +19,16 @@ Model Claude Code with claude-haiku-5-5, started 2026-12-28 06:37 UTC, commit 33
 | Cost per task, at list price | $0.0018 | $0.0027 |
 | Cost of the run, at list price | $0.070 | $0.019 |
 | Spent waiting for rate limits, not counted above | 0.0 s | 0.0 s |
+
+## Small faults in the words
+
+- **Task 7** shows the id D2118
+- **Task 9** shows the id D2167
+- **Task 19** shows the id D0455
+- **Task 23** shows the id D0723
+- **Task 26** asks whether to add a dish
+- **Task 27** asks whether to add a dish
+- **Task 39** asks whether to add a dish
 
 ## Every task
 

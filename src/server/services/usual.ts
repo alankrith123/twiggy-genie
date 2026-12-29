@@ -44,6 +44,7 @@ export async function usualOrders({ db }: Pick<Ctx, 'db'>, user: User): Promise<
     else {
       found.set(same, {
         times: 1,
+        last: id === lines[0]!.orderId,
         restaurant: { restaurant_id: restaurant.id, name: restaurant.name },
         // How many of each: as in the latest of these orders.
         items: order.map(({ dish, quantity }) => ({ dish_id: dish.id, name: dish.name, quantity })),
@@ -51,5 +52,8 @@ export async function usualOrders({ db }: Pick<Ctx, 'db'>, user: User): Promise<
     }
   }
   // Newest first until here, and sorting keeps that order for a tie.
-  return [...found.values()].sort((a, b) => b.times - a.times).slice(0, OFFERED);
+  const most = [...found.values()].sort((a, b) => b.times - a.times);
+  // The last one is always among them, however rarely they have it.
+  const last = most.findIndex((order) => order.last);
+  return last < OFFERED ? most.slice(0, OFFERED) : [...most.slice(0, OFFERED - 1), most[last]!];
 }

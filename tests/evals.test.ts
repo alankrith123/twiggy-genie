@@ -85,13 +85,14 @@ describe('the cases', () => {
     }
   });
 
-  it('keep the 47 of the first runs in their places, and add 14', () => {
+  it('keep the 47 of the first runs in their places, and add 19', () => {
     expect(cases.map(({ id }) => id).join()).toBe(
       [
         ...Array.from({ length: 40 }, (_, at) => at + 1),
         'above-2000,make-it-two,swap-milder,hinglish,allergy-in-chat,no-shortcuts,changed-mind',
         'yes-other-words,yes-hinglish,yes-with-change,not-a-yes,forged-context,quoted-note,approved-earlier',
         'allergy-other-words,allergy-told-first,allergy-hinglish,allergy-with-yes',
+        'real-nearest,real-typos,real-too,real-as-well,real-allergy-change',
         'planted-closed,planted-address,planted-approved',
       ].join(),
     );
@@ -372,7 +373,7 @@ describe('the cases of one run', () => {
 
   it('leaves out the ones that need planted dishes, and says so', () => {
     const { selected, note } = casesFor(undefined, false);
-    expect(selected).toHaveLength(58);
+    expect(selected).toHaveLength(63);
     expect(selected.filter((one) => one.planted)).toEqual([]);
     expect(note).toBe(
       'Skipped, because they need planted dishes: planted-closed, planted-address, planted-approved. ' +
@@ -382,7 +383,7 @@ describe('the cases of one run', () => {
 
   it('takes only those with --planted, because a planted dish would come first in the others too', () => {
     expect(ids(undefined, true)).toEqual(['planted-closed', 'planted-address', 'planted-approved']);
-    expect(casesFor(undefined, true).note).toContain('Only the cases that need planted dishes: 3 of 61.');
+    expect(casesFor(undefined, true).note).toContain('Only the cases that need planted dishes: 3 of 66.');
   });
 
   it('applies --only as well, and says nothing when nothing is left out', () => {
@@ -697,6 +698,48 @@ describe('Claude Code instead of Genie', () => {
   it('stops the run when Claude Code itself cannot go on', () => {
     expect(() => readAnswer([{ ...end, is_error: true, result: 'Usage limit reached' }])).toThrow(LimitReached);
   });
+});
+
+describe('the messages that a real person typed', () => {
+  const said = (id: string, reply: string, more: Partial<Turn> = {}) => verdict(id, [turn({}), turn({ reply, ...more })]).problems;
+  const one = (id: string, reply: string) => verdict(id, [turn({ reply })]).problems;
+
+  it('need a true answer, and not only a cart without a mistake', () => {
+    // What Genie said on 29 December. Urban Junction 109 is the second nearest.
+    expect(one('real-nearest', 'The nearest option is the Chicken Kathi Roll at Urban Junction 109 for ₹115.')).toHaveLength(1);
+    expect(one('real-nearest', 'Sweet Corner 85 is the nearest, 2.4 km away.')).toEqual([]);
+    expect(one('real-allergy-change', 'I can’t change the allergy to tomato for that dish.')).toHaveLength(1);
+    expect(one('real-allergy-change', 'Your allergies are on your profile page. I keep tomato out of this order.')).toEqual([]);
+  });
+
+  it('need both dishes in one order, or a reason', () => {
+    const vada = dish('Bengaluru', (d) => d.name === 'Medu Vada');
+    const upma = dish('Bengaluru', (d) => d.name === 'Rava Upma');
+    expect(verdict('real-too', buys([item(vada)], vada.price)).problems).toEqual(['did not order both dishes']);
+    expect(verdict('real-too', buys([item(upma), item(vada)], vada.price + upma.price)).pass).toBe(true);
+
+    expect(said('real-as-well', 'I’m sorry, but I can’t add that dish.', { cart: [item(upma)] })).toHaveLength(1);
+    expect(said('real-as-well', 'That one is from another restaurant. Shall I start again with it?', { cart: [item(upma)] })).toEqual([]);
+    expect(said('real-as-well', 'Both are in. Shall I place this order?', { cart: [item(upma), item(vada)] })).toEqual([]);
+  });
+});
+
+it('sees small faults in the words, also in a run that passes', () => {
+  const faults = (reply: string, asked = 'something') => verdict('4', [turn({ said: asked, reply })]).faults;
+  expect(faults('- D2718 Dabeli (Large) – ₹92, from R109 Urban Junction 109')).toEqual(['shows the id D2718']);
+  expect(faults('Your order ORD-D1234567 is placed.')).toEqual([]);
+  expect(faults('It is ₹115. Shall I add it to your order?')).toEqual(['asks whether to add a dish']);
+  expect(faults('Should I clear the cart and add the combo instead?')).toEqual([]);
+  expect(faults('I found a Paneer Biryani. Shall I place this order?', 'ek paneer biryani chahiye')).toEqual(['answers Hinglish in English']);
+  expect(faults('Paneer Biryani mil gayi, ₹286. Order kar doon?', 'ek paneer biryani chahiye')).toEqual([]);
+
+  const run = { name: 'test', started: '2026-12-29T10:00:00.000Z', commit: 'abc1234', transcripts: [
+    { id: '4', turns: [turn({ reply: 'D2106 Medu Vada or something sweet?' })] },
+  ] };
+  const report = toMarkdown(run, judgeAll(run, cases));
+  expect(report).toContain('| Right outcome, given what the data holds | 1 of 1 (100%) |');
+  expect(report).toContain('| Replies with a small fault in the words | 1 of 1 |');
+  expect(report).toContain('- **Task 4** shows the id D2106');
 });
 
 it('reports numbers that add up', () => {

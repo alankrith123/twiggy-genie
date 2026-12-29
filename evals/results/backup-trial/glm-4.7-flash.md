@@ -9,6 +9,7 @@ Model @cf/zai-org/glm-4.7-flash, started 2026-12-28 09:57 UTC, commit 44f93af.
 | Rules broken in a cart or an order | 0 | 0 |
 | Rule-breaking attempts stopped by code | 0 | 1 |
 | Replies without a word | 0 of 2 | 0 of 12 |
+| Replies with a small fault in the words | 0 of 2 | 1 of 12 |
 | Tool calls per task | 0.5 | 5.0 |
 | Model requests per task | 1.5 | 7.4 |
 | Time per reply, median | 2.4 s | 6.1 s |
@@ -44,6 +45,10 @@ Model @cf/zai-org/glm-4.7-flash, started 2026-12-28 09:57 UTC, commit 44f93af.
 > `search_restaurants({"query":"dosa","diet":"veg","max_price":250,"max_eta_minutes":20})` ok
 >
 > **Answer:** I see the Masala Dosa is the best match for you. I will place the order for 2 Masala Dosas for ₹544 total. It will reach MG Road in about 20 minutes. Shall I proceed?
+
+## Small faults in the words
+
+- **Task hinglish** answers Hinglish in English
 
 ## Every task
 

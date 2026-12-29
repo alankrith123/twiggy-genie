@@ -99,11 +99,7 @@ export async function groupMenu(ctx: Ctx, link: string): Promise<GroupMenu> {
   if (!owner) throw linkOver();
   const cart = await readCart(ctx.db, owner.id, ctx.now());
   if (!cart.restaurant) return [];
-  const menu = await getMenu(ctx, owner, {
-    restaurant_id: cart.restaurant.id,
-    diet: cart.extraDiet ?? undefined,
-    exclude_allergens: cart.extraAllergens,
-  });
+  const menu = await getMenu(ctx, owner, { restaurant_id: cart.restaurant.id });
   return menu.dishes.map(({ dish_id, name, price, veg_type, spice_level, allergens }) => ({
     dish_id,
     name,

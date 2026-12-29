@@ -1,7 +1,7 @@
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { textOf, type GenieMessage } from '../../shared/chat';
+import { beforeRetry, textOf, type GenieMessage } from '../../shared/chat';
 import { rupees } from '../../shared/domain';
 import type { ProfileView } from '../../shared/schemas';
 import { api, messageOf } from '../api';
@@ -120,9 +120,10 @@ function Conversation({ start, me, shop }: { start: Conversation; me: ProfileVie
       spoke.current = spoken;
       stop();
       setCartOpen(false);
+      setMessages((before) => beforeRetry(before, text));
       void sendMessage({ text });
     },
-    [sendMessage, stop],
+    [sendMessage, setMessages, stop],
   );
   const lastSaid = messages.findLast((message) => message.role === 'user');
   const count = shop.cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;

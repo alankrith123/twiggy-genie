@@ -27,6 +27,8 @@ export const Message = memo(function Message({ message, pending, cart, orders, o
   }
 
   const { blocks, card } = arrange(message);
+  // A reply that failed before it said anything would only be a gap.
+  if (blocks.length === 0) return null;
   return (
     <li className="message from-genie">
       {blocks.map((block, index) =>

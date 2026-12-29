@@ -56,7 +56,7 @@ const SPELLED_OUT: Record<string, string> = { '<=': ' at most ', '>=': ' at leas
  */
 const IN_SHORT: Record<string, { about: string; fields: Record<string, string>; always?: string[] }> = {
   search_restaurants: {
-    about: 'Find dishes the user can order now. Diet, allergies, budget, city and opening hours are applied for you.',
+    about: 'Find dishes the user can order now. Diet, allergies, budget, city and opening hours are applied.',
     fields: {
       query: 'Only words for a dish, cuisine or restaurant, not for taste or price',
       max_price: 'Rupees for one dish',
@@ -65,7 +65,7 @@ const IN_SHORT: Record<string, { about: string; fields: Record<string, string>; 
       max_spice: '',
       max_eta_minutes: '',
       min_rating: 'Of the restaurant, 0 to 5',
-      sort: 'rating, price or fastest',
+      sort: 'rating, price, fastest or nearest',
       exclude_allergens: 'Allergies the user mentions, not dislikes',
       diet: 'veg, jain, eggetarian or nonveg. Only if stricter than the profile',
     },
@@ -85,14 +85,14 @@ const IN_SHORT: Record<string, { about: string; fields: Record<string, string>; 
       quantity: '',
       mode: 'add or set',
       replaces: 'Only for a swap: the dish_id to take out',
-      start_new_cart: 'Empties the cart first. Only if the user agreed to that',
+      start_new_cart: 'Empties the cart first. Only if the user agreed',
       exclude_allergens: '',
       diet: '',
     },
   },
   view_cart: { about: 'What is in the cart.', fields: {} },
   preview_order: {
-    about: 'The step before ordering: checks the cart. Orders nothing.',
+    about: 'Checks the cart before ordering. Orders nothing.',
     fields: {
       max_total: 'Only if the user named a price in this chat: 300 for "under 300"',
       exclude_allergens: '',
