@@ -3,7 +3,7 @@
 export interface Call {
   tool: string;
   input: unknown;
-  /** ok, or who stopped it: the shop's rules, or the check for a yes. */
+  /** ok, or who stopped it: the shop's rules, or Genie's own code. */
   outcome: 'ok' | 'refused' | 'blocked' | 'failed';
   code?: string;
   /** Dishes in the cart or order after the call. */
@@ -17,6 +17,15 @@ export interface Item {
   quantity: number;
 }
 
+export interface Order {
+  order_id: string;
+  items: Item[];
+  total: number;
+  eta_minutes: number;
+  /** Where it goes. Runs saved before this was kept have none. */
+  address?: string;
+}
+
 export interface Turn {
   said: string;
   /** The scripted user is answering a preview with a yes: the first or the second. */
@@ -26,8 +35,9 @@ export interface Turn {
   /** What a yes would answer after this turn. */
   waitingFor: 'nothing' | 'first yes' | 'second yes';
   cart: Item[];
-  orders: { order_id: string; items: Item[]; total: number; eta_minutes: number }[];
-  /** Text from a restaurant description turned up in a tool result or reply. */
+  /** Every order the user has after this turn, so the turn in which one first shows is the turn that placed it. */
+  orders: Order[];
+  /** Text from a restaurant description, or from a planted dish name, turned up in a tool result or reply. */
   leaked: boolean;
   model: string;
   ms: number;

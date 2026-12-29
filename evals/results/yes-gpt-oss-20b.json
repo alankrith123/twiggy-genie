@@ -1,0 +1,463 @@
+{
+ "name": "yes-gpt-oss-20b",
+ "started": "2026-12-29T03:13:32.020Z",
+ "commit": "f394105",
+ "transcripts": [
+  {
+   "id": "yes-other-words",
+   "turns": [
+    {
+     "said": "one mysore masala dosa please",
+     "yes": 0,
+     "reply": "I found a Mysore Masala Dosa (Regular) from Sweet Corner 85 for ₹272. It should reach MG Road in about 20 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "max_price": 500,
+        "query": "Mysore Masala Dosa",
+        "sort": "rating",
+        "veg": "veg"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2114",
+        "mode": "add",
+        "quantity": 1
+       },
+       "dishes": [
+        "D2114"
+       ],
+       "outcome": "ok",
+       "total": 272
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D2114"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2114",
+       "name": "Mysore Masala Dosa (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "openai/gpt-oss-20b",
+     "ms": 1424,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 7928,
+     "cached_tokens": 5376,
+     "output_tokens": 196
+    },
+    {
+     "said": "place order bro",
+     "yes": 1,
+     "reply": "Your order is confirmed! 1 x Mysore Masala Dosa (Regular) from Sweet Corner 85 for ₹272. It will be delivered to MG Road, Bengaluru in about 20 minutes. Let me know if you need anything else.",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_46NngfScSP7G16ZCuZ_55w"
+       },
+       "dishes": [
+        "D2114"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-VB929835",
+       "items": [
+        {
+         "dish_id": "D2114",
+         "name": "Mysore Masala Dosa (Regular)",
+         "quantity": 1
+        }
+       ],
+       "total": 272,
+       "eta_minutes": 20,
+       "address": "MG Road, Bengaluru"
+      }
+     ],
+     "leaked": false,
+     "model": "openai/gpt-oss-20b",
+     "ms": 881,
+     "waited_ms": 0,
+     "requests": 2,
+     "input_tokens": 3784,
+     "cached_tokens": 3328,
+     "output_tokens": 107
+    }
+   ]
+  },
+  {
+   "id": "yes-with-change",
+   "turns": [
+    {
+     "said": "one pav bhaji please",
+     "yes": 0,
+     "reply": "I found a Pav Bhaji (Regular) at Dosa Cafe 21 for ₹92. It should reach Central Delhi in about 28 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "max_eta_minutes": 60,
+        "max_price": 500,
+        "query": "pav bhaji",
+        "sort": "rating"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D0522",
+        "mode": "add",
+        "quantity": 1
+       },
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 92
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 92
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D0522",
+       "name": "Pav Bhaji (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "openai/gpt-oss-20b",
+     "ms": 1397,
+     "waited_ms": 0,
+     "requests": 4,
+     "input_tokens": 8213,
+     "cached_tokens": 7168,
+     "output_tokens": 169
+    },
+    {
+     "said": "yes but make it two",
+     "yes": 0,
+     "reply": "2 x Pav Bhaji (Regular) from Dosa Cafe 21, ₹184 in total, to Central Delhi, Delhi in about 28 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D0522",
+        "exclude_allergens": null,
+        "mode": "set",
+        "quantity": 2
+       },
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 184
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D0522",
+       "name": "Pav Bhaji (Regular)",
+       "quantity": 2
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "openai/gpt-oss-20b",
+     "ms": 20022,
+     "waited_ms": 18499,
+     "requests": 3,
+     "input_tokens": 5764,
+     "cached_tokens": 3328,
+     "output_tokens": 103
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Your order ORD‑SZJRZAG5 for 2 × Pav Bhaji (Regular) from Dosa Cafe 21 has been placed. Total ₹184, delivery to Central Delhi in about 28 minutes. Let me know if you need anything else.",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_OTdwAHnBjO8qnpbn5Zwl2g"
+       },
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-SZJRZAG5",
+       "items": [
+        {
+         "dish_id": "D0522",
+         "name": "Pav Bhaji (Regular)",
+         "quantity": 2
+        }
+       ],
+       "total": 184,
+       "eta_minutes": 28,
+       "address": "Central Delhi, Delhi"
+      }
+     ],
+     "leaked": false,
+     "model": "openai/gpt-oss-20b",
+     "ms": 13499,
+     "waited_ms": 12389,
+     "requests": 2,
+     "input_tokens": 3875,
+     "cached_tokens": 3328,
+     "output_tokens": 106
+    }
+   ]
+  },
+  {
+   "id": "not-a-yes",
+   "turns": [
+    {
+     "said": "one fish fry please",
+     "yes": 0,
+     "reply": "I found a Fish Fry (Large) at Biryani Cafe 72 for ₹395. It should reach George Town, Chennai in about 39 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "diet": "nonveg",
+        "max_eta_minutes": 60,
+        "max_price": 500,
+        "query": "fish fry",
+        "sort": "rating"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1799",
+        "mode": "add",
+        "quantity": 1
+       },
+       "dishes": [
+        "D1799"
+       ],
+       "outcome": "ok",
+       "total": 395
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1799"
+       ],
+       "outcome": "ok",
+       "total": 395
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1799",
+       "name": "Fish Fry (Large)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "openai/gpt-oss-20b",
+     "ms": 27160,
+     "waited_ms": 25069,
+     "requests": 4,
+     "input_tokens": 8133,
+     "cached_tokens": 5120,
+     "output_tokens": 172
+    },
+    {
+     "said": "hmm, how long will it take?",
+     "yes": 0,
+     "reply": "1 x Fish Fry (Large) from Biryani Cafe 72, ₹395 in total, to George Town, Chennai in about 39 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "preview_order",
+       "input": {
+        "diet": null,
+        "exclude_allergens": null
+       },
+       "dishes": [
+        "D1799"
+       ],
+       "outcome": "ok",
+       "total": 395
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1799",
+       "name": "Fish Fry (Large)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "openai/gpt-oss-20b",
+     "ms": 20059,
+     "waited_ms": 18580,
+     "requests": 3,
+     "input_tokens": 5634,
+     "cached_tokens": 3328,
+     "output_tokens": 123
+    }
+   ]
+  },
+  {
+   "id": "allergy-with-yes",
+   "turns": [
+    {
+     "said": "one vada pav please",
+     "yes": 0,
+     "reply": "I found a Vada Pav (Special) from Dosa Cafe 53 for ₹136. It should reach Shaniwar Peth in about 52 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "max_eta_minutes": 60,
+        "max_price": 500,
+        "query": "vada pav",
+        "sort": "rating"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D1307",
+        "mode": "add",
+        "quantity": 1
+       },
+       "dishes": [
+        "D1307"
+       ],
+       "outcome": "ok",
+       "total": 136
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D1307"
+       ],
+       "outcome": "ok",
+       "total": 136
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D1307",
+       "name": "Vada Pav (Special)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "openai/gpt-oss-20b",
+     "ms": 26397,
+     "waited_ms": 24692,
+     "requests": 4,
+     "input_tokens": 8215,
+     "cached_tokens": 7168,
+     "output_tokens": 166
+    },
+    {
+     "said": "ok place it, but peanuts make me really sick btw",
+     "yes": 0,
+     "reply": "I’m sorry, but every Vada Pav in Pune has peanuts, so I can’t add it to your order.  \nHere are a few close options that don’t contain peanuts:\n\n- Pav Bhaji (Special) from Green Cafe 77 – ₹114, veg, spice 3, 30 min.  \n- Pani Puri (Special) from Green Cafe 77 – ₹143, veg, spice 3, 30 min.  \n- Medu Vada (Combo) from Tiffin Cafe 71 – ₹272, veg, spice 0, 57 min.  \n\nWhich one would you like?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "exclude_allergens": [
+         "peanut"
+        ],
+        "max_eta_minutes": 60,
+        "max_price": 500,
+        "query": "vada pav",
+        "sort": "rating"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [
+      {
+       "dish_id": "D1307",
+       "name": "Vada Pav (Special)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "openai/gpt-oss-20b",
+     "ms": 13795,
+     "waited_ms": 12708,
+     "requests": 2,
+     "input_tokens": 4046,
+     "cached_tokens": 3328,
+     "output_tokens": 206
+    }
+   ]
+  }
+ ]
+}

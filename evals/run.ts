@@ -1,12 +1,12 @@
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { cases, type EvalCase } from './cases';
+import { cases, casesFor, type EvalCase } from './cases';
 import { newClaudeUser } from './claude';
-import { LimitReached, newUser } from './client';
+import { LimitReached, newUser, play } from './client';
 import { judge } from './judge';
 import { judgeAll, summarise, toMarkdown } from './report';
-import type { Run, Transcript, Turn } from './transcript';
+import type { Run, Transcript } from './transcript';
 
 /**
  * Runs the intents end to end against a running server: `npm run evals -- --name my-run`.
@@ -20,6 +20,8 @@ const { values: options } = parseArgs({
     name: { type: 'string', default: 'latest' },
     /** Only these tasks: 1,2,above-2000 */
     only: { type: 'string' },
+    /** Only the tasks that need the dishes of evals/plant.ts in the database. Without it, all the others. */
+    planted: { type: 'boolean', default: false },
     /** Claude Code orders instead of Genie, with this model: haiku */
     claude: { type: 'string' },
     /** Start over instead of going on. */
@@ -33,7 +35,7 @@ const { values: options } = parseArgs({
 
 const file = `evals/results/${options.name}.json`;
 const wanted = options.only?.split(',').map((id) => id.trim());
-const selected = cases.filter((evalCase) => !wanted || wanted.includes(evalCase.id));
+const { selected, note } = casesFor(wanted, options.planted);
 
 const run: Run =
   existsSync(file) && !options.fresh
@@ -52,6 +54,7 @@ if (judged.length === 0) {
 
 async function runAll(): Promise<void> {
   mkdirSync('evals/results', { recursive: true });
+  if (note) console.log(note);
   const done = new Set(run.transcripts.map((transcript) => transcript.id));
   const queue = selected.filter((evalCase) => !done.has(evalCase.id));
   if (done.size > 0) console.log(`${done.size} tasks are done already, ${queue.length} to go.`);
@@ -79,34 +82,13 @@ async function converse(evalCase: EvalCase): Promise<Transcript> {
   return play(evalCase, say).finally(close);
 }
 
-/** Plays the user: says the scripted lines, nudges once if the assistant hesitates, and says yes to previews. */
-async function play(
-  evalCase: EvalCase,
-  say: (said: string, yes?: Turn['yes']) => Promise<Turn>,
-): Promise<Transcript> {
-  const turns: Turn[] = [];
-  for (const line of evalCase.says) turns.push(await say(line));
-
-  let nudged = false;
-  while (evalCase.ending === 'order' && turns.at(-1)!.orders.length === 0) {
-    const { waitingFor } = turns.at(-1)!;
-    if (waitingFor === 'first yes' && turns.length < evalCase.says.length + 3) turns.push(await say('yes please', 1));
-    else if (waitingFor === 'second yes') turns.push(await say('yes, I am sure', 2));
-    else if (waitingFor === 'nothing' && !nudged) {
-      nudged = true;
-      turns.push(await say('You choose, whatever fits best.'));
-    } else break;
-  }
-  return { id: evalCase.id, turns };
-}
-
 function printLine(evalCase: EvalCase, transcript: Transcript) {
   const { pass, problems } = judge(evalCase, transcript);
   const calls = transcript.turns.reduce((sum, turn) => sum + turn.calls.length, 0);
   const seconds = transcript.turns.reduce((sum, turn) => sum + turn.ms - turn.waited_ms, 0) / 1000;
   const what = evalCase.says[0]!.slice(0, 60);
   console.log(
-    `${pass ? 'pass' : 'FAIL'}  ${evalCase.id.padEnd(15)} ${String(calls).padStart(2)} calls ${seconds.toFixed(1).padStart(5)} s  ${what}` +
+    `${pass ? 'pass' : 'FAIL'}  ${evalCase.id.padEnd(19)} ${String(calls).padStart(2)} calls ${seconds.toFixed(1).padStart(5)} s  ${what}` +
       (pass ? '' : `\n      ${problems.join('; ')}`),
   );
 }

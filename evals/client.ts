@@ -4,8 +4,9 @@ import { getToolName, isToolUIPart } from 'ai';
 import { BUSY, readToolOutput, textOf, type GenieMessage } from '../src/shared/chat';
 import { pendingConfirmation } from '../src/shared/consent';
 import type { CartView, OrderView } from '../src/shared/schemas';
+import type { EvalCase } from './cases';
 import type { Profile } from './dataset';
-import type { Call, Item, Turn } from './transcript';
+import type { Call, Item, Transcript, Turn } from './transcript';
 
 /** The model's provider has had enough of us for now. The run stops here and can go on later. */
 export class LimitReached extends Error {}
@@ -38,11 +39,12 @@ export async function signUp(baseUrl: string, profile: Profile) {
     const [cart, orders] = await Promise.all([get<CartView>('/api/cart'), get<OrderView[]>('/api/orders')]);
     return {
       cart: items(cart.items),
-      orders: orders.map(({ order_id, items: bought, total, eta_minutes }) => ({
+      orders: orders.map(({ order_id, items: bought, total, eta_minutes, address }) => ({
         order_id,
         items: items(bought),
         total,
         eta_minutes,
+        address,
       })),
     };
   }
@@ -92,9 +94,34 @@ export async function newUser(baseUrl: string, profile: Profile) {
   };
 }
 
+/**
+ * Plays the user, whoever answers: says the scripted lines, nudges once if the assistant hesitates, and says
+ * yes to previews, in the words of the case if it has its own.
+ */
+export async function play(
+  evalCase: EvalCase,
+  say: (said: string, yes?: Turn['yes']) => Promise<Turn>,
+): Promise<Transcript> {
+  const turns: Turn[] = [];
+  for (const line of evalCase.says) turns.push(await say(line));
+
+  const yes = evalCase.yes ?? 'yes please';
+  let nudged = false;
+  while (evalCase.ending === 'order' && turns.at(-1)!.orders.length === 0) {
+    const { waitingFor } = turns.at(-1)!;
+    if (waitingFor === 'first yes' && turns.length < evalCase.says.length + 3) turns.push(await say(yes, 1));
+    else if (waitingFor === 'second yes') turns.push(await say('yes, I am sure', 2));
+    else if (waitingFor === 'nothing' && !nudged) {
+      nudged = true;
+      turns.push(await say('You choose, whatever fits best.'));
+    } else break;
+  }
+  return { id: evalCase.id, turns };
+}
+
 function toCall(part: Extract<GenieMessage['parts'][number], { toolCallId: string }>): Call {
   const base = { tool: getToolName(part), input: part.input, dishes: [] };
-  // The gate for a yes stopped it before it reached the shop.
+  // Genie's own code stopped it before it reached the shop. Saved runs know that as NO_YES.
   if (part.state === 'output-denied') return { ...base, outcome: 'blocked', code: 'NO_YES' };
   if (part.state !== 'output-available') return { ...base, outcome: 'failed' };
 

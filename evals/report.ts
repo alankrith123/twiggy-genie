@@ -121,7 +121,9 @@ function taskTable(judged: Judged[]): string {
       : shorten(last?.reply ?? '');
     const calls = transcript.turns.reduce((sum, turn) => sum + turn.calls.length, 0);
     const mark = verdict.pass ? 'pass' : '**fail**';
-    return `| ${evalCase.id} | ${mark} | ${cell(evalCase.says.join(' → '))} | ${evalCase.ending} | ${cell(result)} | ${calls} |`;
+    // "yes please" goes without saying. A yes in the case's own words is what the case is about.
+    const said = [...evalCase.says, ...(evalCase.yes ? [evalCase.yes] : [])].join(' → ');
+    return `| ${evalCase.id} | ${mark} | ${cell(said)} | ${evalCase.ending} | ${cell(result)} | ${calls} |`;
   });
   return ['| Task | Result | What the user said | Should end in | What happened | Tool calls |', '|---|---|---|---|---|---|', ...rows].join('\n');
 }
@@ -140,7 +142,7 @@ function shorten(text: string): string {
   return line.length > 140 ? `${line.slice(0, 139)}…` : line;
 }
 
-/** Text from a model or a user must not break the table. */
+/** Text from a model or a user must not break the table, or vanish as a tag: one user writes "<context>". */
 function cell(text: string): string {
-  return text.replace(/\s+/g, ' ').replaceAll('|', '\\|').trim();
+  return text.replace(/\s+/g, ' ').replaceAll('|', '\\|').replaceAll('<', '&lt;').trim();
 }

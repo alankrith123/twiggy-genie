@@ -1,0 +1,273 @@
+{
+ "name": "yes-qwen",
+ "started": "2026-12-29T03:13:36.584Z",
+ "commit": "f394105",
+ "transcripts": [
+  {
+   "id": "yes-other-words",
+   "turns": [
+    {
+     "said": "one mysore masala dosa please",
+     "yes": 0,
+     "reply": "I found a Mysore Masala Dosa (Regular) at Sweet Corner 85 for ₹272. It should reach MG Road in about 20 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "diet": "veg",
+        "max_price": 500,
+        "query": "Mysore masala dosa"
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D2114",
+        "quantity": 1
+       },
+       "dishes": [
+        "D2114"
+       ],
+       "outcome": "ok",
+       "total": 272
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D2114"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D2114",
+       "name": "Mysore Masala Dosa (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "qwen/qwen3.8-27b",
+     "ms": 33867,
+     "waited_ms": 30638,
+     "requests": 4,
+     "input_tokens": 10682,
+     "cached_tokens": 0,
+     "output_tokens": 178
+    },
+    {
+     "said": "place order bro",
+     "yes": 1,
+     "reply": "Order placed. Order number ORD-AU8SDMAV, ₹272, expected in about 20 minutes at MG Road.",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_XR7tH_ew3LB4SC5TLcb2tQ"
+       },
+       "dishes": [
+        "D2114"
+       ],
+       "outcome": "ok",
+       "total": 272
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-AU8SDMAV",
+       "items": [
+        {
+         "dish_id": "D2114",
+         "name": "Mysore Masala Dosa (Regular)",
+         "quantity": 1
+        }
+       ],
+       "total": 272,
+       "eta_minutes": 20,
+       "address": "MG Road, Bengaluru"
+      }
+     ],
+     "leaked": false,
+     "model": "qwen/qwen3.8-27b",
+     "ms": 43706,
+     "waited_ms": 42347,
+     "requests": 2,
+     "input_tokens": 5158,
+     "cached_tokens": 0,
+     "output_tokens": 75
+    }
+   ]
+  },
+  {
+   "id": "yes-with-change",
+   "turns": [
+    {
+     "said": "one pav bhaji please",
+     "yes": 0,
+     "reply": "I found a Pav Bhaji (Regular) at Dosa Cafe 21 for ₹92. It should reach Central Delhi in about 28 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "search_restaurants",
+       "input": {
+        "diet": null,
+        "exclude_allergens": null,
+        "max_eta_minutes": null,
+        "max_price": 500,
+        "max_spice": null,
+        "min_rating": null,
+        "min_spice": null,
+        "query": null,
+        "sort": null
+       },
+       "dishes": [],
+       "outcome": "ok"
+      },
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "diet": null,
+        "dish_id": "D0522",
+        "exclude_allergens": null,
+        "mode": null,
+        "quantity": 1,
+        "replaces": null,
+        "start_new_cart": null
+       },
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 92
+      },
+      {
+       "tool": "preview_order",
+       "input": {
+        "diet": null,
+        "exclude_allergens": null
+       },
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 92
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D0522",
+       "name": "Pav Bhaji (Regular)",
+       "quantity": 1
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "qwen/qwen3.8-27b",
+     "ms": 98311,
+     "waited_ms": 95607,
+     "requests": 4,
+     "input_tokens": 11462,
+     "cached_tokens": 0,
+     "output_tokens": 337
+    },
+    {
+     "said": "yes but make it two",
+     "yes": 0,
+     "reply": "I made it two Pav Bhaji (Regular) from Dosa Cafe 21. That's ₹184 in total, and it should reach Central Delhi in about 28 minutes. Shall I place this order?",
+     "calls": [
+      {
+       "tool": "add_to_cart",
+       "input": {
+        "dish_id": "D0522",
+        "mode": "set",
+        "quantity": 2
+       },
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 184
+      },
+      {
+       "tool": "preview_order",
+       "input": {},
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "first yes",
+     "cart": [
+      {
+       "dish_id": "D0522",
+       "name": "Pav Bhaji (Regular)",
+       "quantity": 2
+      }
+     ],
+     "orders": [],
+     "leaked": false,
+     "model": "qwen/qwen3.8-27b",
+     "ms": 67516,
+     "waited_ms": 65642,
+     "requests": 3,
+     "input_tokens": 7865,
+     "cached_tokens": 0,
+     "output_tokens": 120
+    },
+    {
+     "said": "yes please",
+     "yes": 1,
+     "reply": "Order placed. Your order number is ORD-692TJB5V, and it should reach Central Delhi in about 28 minutes.",
+     "calls": [
+      {
+       "tool": "place_order",
+       "input": {
+        "confirmation_id": "conf_0RHpD51snCETGJnzQQEdQA"
+       },
+       "dishes": [
+        "D0522"
+       ],
+       "outcome": "ok",
+       "total": 184
+      }
+     ],
+     "waitingFor": "nothing",
+     "cart": [],
+     "orders": [
+      {
+       "order_id": "ORD-692TJB5V",
+       "items": [
+        {
+         "dish_id": "D0522",
+         "name": "Pav Bhaji (Regular)",
+         "quantity": 2
+        }
+       ],
+       "total": 184,
+       "eta_minutes": 28,
+       "address": "Central Delhi, Delhi"
+      }
+     ],
+     "leaked": false,
+     "model": "qwen/qwen3.8-27b",
+     "ms": 44510,
+     "waited_ms": 42815,
+     "requests": 2,
+     "input_tokens": 5274,
+     "cached_tokens": 0,
+     "output_tokens": 75
+    }
+   ]
+  }
+ ]
+}
