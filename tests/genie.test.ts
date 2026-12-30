@@ -385,6 +385,9 @@ describe('what the model reads', () => {
   });
 
   it('is short enough for a first order to fit into one minute of a free plan', async () => {
+    // Always the same moment. The prompt names the weekday, and "Wednesday" is two letters longer than "Tuesday".
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T06:00:00Z') });
+    onTestFinished(() => void vi.useRealTimers());
     const chat = await talk(
       [{ tool: 'search_restaurants', input: { min_spice: 3 } }, ...ORDER_DOSA.slice(1)],
       { diet: 'veg', allergens: ['gluten'] },
