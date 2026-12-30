@@ -14,6 +14,7 @@ function pasted(name: string): string | undefined {
 }
 
 const optional = z.string().optional();
+const listOf = (names: string | undefined) => names?.split(',').map((name) => name.trim());
 const NO_DATABASE = 'Set it to your Neon connection string. It starts with postgresql://. See .env.example.';
 
 const Env = z.object({
@@ -30,13 +31,14 @@ const Env = z.object({
   LLM_API_KEY: optional,
   LLM_MODEL: z.string().default('openai/gpt-oss-120b'),
   /** Names with commas between them. "none" turns the reserve off. */
-  LLM_RESERVE_MODELS: optional.transform((names) =>
-    names === 'none' ? [] : names?.split(',').map((name) => name.trim()),
-  ),
+  LLM_RESERVE_MODELS: optional.transform((names) => (names === 'none' ? [] : listOf(names))),
   LLM_LONGEST_WAIT_S: optional.pipe(z.coerce.number<string>().min(0).optional()),
   LLM_BACKUP_BASE_URL: optional,
   LLM_BACKUP_API_KEY: optional,
   LLM_BACKUP_MODEL: optional,
+  OPENROUTER_API_KEY: optional,
+  /** Names with commas between them. */
+  OPENROUTER_MODELS: optional.transform(listOf),
   /** This app's public address. Render sets it by itself, other hosts don't. */
   RENDER_EXTERNAL_URL: optional,
 });

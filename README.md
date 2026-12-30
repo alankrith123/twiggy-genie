@@ -11,7 +11,7 @@ Food ordering for a delivery app in six Indian cities. Use it from any MCP assis
 
 The live app is one service on Render, as `render.yaml` describes it. The second copy is the same code on Vercel, set up by `vercel.json`. Both use one database, so your account, token, cart and orders are the same on both. What is different between them is in [ARCHITECTURE.md](ARCHITECTURE.md#where-it-runs).
 
-The chat uses a free model plan, with 100 calls and 200,000 tokens a day for each model. An order takes about seven calls. When the main model has nothing left, two smaller ones take over, so there is room for roughly 35 to 50 orders a day. After that a model at Cloudflare answers, on a free plan as well, for about 65 more. It thinks first, so a reply takes about eight seconds. When that is used up too, Genie says how long to wait, and everything else keeps working.
+The chat uses a free model plan, with 100 calls and 200,000 tokens a day for each model. An order takes about seven calls. When the main model has nothing left, two smaller ones take over, so there is room for roughly 35 to 50 orders a day. After that a model at Cloudflare answers, on a free plan as well, for about 65 more. It thinks first, so a reply takes about eight seconds. When that is used up too, the main model answers from OpenRouter, if the app has a key for it. That is paid, at less than $0.002 an order. Without a key, Genie says how long to wait, and everything else keeps working.
 
 ## Test login
 
@@ -64,6 +64,7 @@ The first start creates the tables and loads the dataset. Without `GROQ_API_KEY`
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | no | Use another OpenAI-compatible provider |
 | `LLM_RESERVE_MODELS` | no | Models that answer when `LLM_MODEL` has no calls left. On Groq the default is `openai/gpt-oss-20b,qwen/qwen3.8-27b`. `none` turns this off |
 | `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_API_KEY`, `LLM_BACKUP_MODEL` | no | A model at a second provider. It answers when all models above are busy, and then gets the visitor's messages too. All three or none. The live app uses Gemma 4 26B at Cloudflare Workers AI, which does not train on what it gets |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODELS` | no | A last model, at OpenRouter. It answers only when the backup is busy as well, and then gets the visitor's messages too. The key alone turns it on. The default is `openai/gpt-oss-120b`, at less than $0.002 an order, and more names can follow with commas. Every request asks for a provider that keeps no data. `LLM_RESERVE_MODELS=none` turns it off |
 | `LLM_LONGEST_WAIT_S` | no | The longest one reply may wait for a free model, in seconds. Default 45 |
 | `PORT` | no | Default 3000 |
 
@@ -238,4 +239,4 @@ This project was built with Claude Code (Claude Opus 5.6 and Claude Fable 5.2).
 - **I** asked for a plan before any code and approved it. I made the main decisions, such as using a real Postgres everywhere instead of a small test database, a free model plan, and letting the model judge what counts as a yes instead of a word list in code. I used the live site myself and found what the tests had missed, such as replies that came in one block, a dessert in the cart when I had asked for chole bhature, and then the first fix for that, which refused the right dish. After that I had every real chat read again for small faults, and a dozen more came out.
 - **Claude** worked on the code, the tests and the documents.
 - **A second Claude session** reviewed the design and the code, and set up the live site. It found two problems that were then fixed: an allergy mentioned after a dish was already in the cart, and orders above ₹2,000 that could get stuck. The first live chat showed a third: the model writes `null` for a filter it does not need, and the provider refused the whole reply.
-- **In the app**, Genie runs on `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` in reserve and `gemma-4-26b` at Cloudflare as the backup.
+- **In the app**, Genie runs on `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` in reserve and `gemma-4-26b` at Cloudflare as the backup. The last resort is `openai/gpt-oss-120b` again, at OpenRouter.

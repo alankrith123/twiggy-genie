@@ -384,6 +384,72 @@ describe('a backup at a second provider', () => {
   });
 });
 
+describe('the last models at OpenRouter', () => {
+  const LAST = 'openai/gpt-oss-120b';
+  const SECOND = 'b/two';
+  const allBusy = () => [busy(60), busy(60), busy(60)];
+
+  /** Stand-ins for all three providers. Without `backupReplies` there is no backup. */
+  async function withLast(groqReplies: Reply[], backupReplies: Reply[] | null, lastReplies: Reply[], settings = {}) {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
+    const backup = backupReplies && (await standIn(backupReplies, { givesName: false }));
+    const last = await standIn(lastReplies);
+    const groq = await fakeGroq(groqReplies, {
+      ...(backup && { LLM_BACKUP_BASE_URL: backup.url, LLM_BACKUP_API_KEY: 'backup-key', LLM_BACKUP_MODEL: '@cf/one' }),
+      OPENROUTER_API_KEY: 'last-key',
+      OPENROUTER_BASE_URL: last.url,
+      ...settings,
+    });
+    return { groq, backup, last };
+  }
+
+  it('answer only after the backup, and get only their own key', async () => {
+    const { groq, backup, last } = await withLast(allBusy(), [busy()], [says('Hi.'), says('Me again.')]);
+    expect(await groq.say('hi')).toMatchObject({ words: 'Hi.', metadata: { model: LAST, waited_ms: 0, steps: 1 } });
+    expect(await groq.say('hi')).toMatchObject({ words: 'Me again.' });
+    expect(groq.requests).toHaveLength(3);
+    expect(backup!.requests).toHaveLength(1);
+    expect(last.keys).toEqual(Array(2).fill('Bearer last-key'));
+    expect(JSON.stringify([groq.requests, backup!.requests, last.requests])).not.toMatch(/test-key|backup-key|last-key/);
+    // Only there, because no other provider knows that field.
+    const keepsNothing = { provider: { zdr: true } };
+    expect(last.requests[0]).toMatchObject({ model: LAST, reasoning_effort: 'low', parallel_tool_calls: false, ...keepsNothing });
+    for (const request of [...groq.requests, ...backup!.requests]) expect(request).not.toHaveProperty('provider');
+  });
+
+  it('are asked in the order of the settings, the second one when the first has no credit', async () => {
+    const { groq, last } = await withLast(allBusy(), [busy()], [busy(undefined, 402), says('Hi.'), says('Me again.')], {
+      OPENROUTER_MODELS: [LAST, SECOND],
+    });
+    expect(await groq.say('hi')).toMatchObject({ words: 'Hi.', metadata: { model: SECOND, waited_ms: 0 } });
+    expect(await groq.say('hi')).toMatchObject({ words: 'Me again.' });
+    expect(last.requests.map(({ model, reasoning_effort, provider }) => [model, reasoning_effort, provider])).toEqual([
+      [LAST, 'low', { zdr: true }],
+      [SECOND, undefined, { zdr: true }],
+      [SECOND, undefined, { zdr: true }],
+    ]);
+  });
+
+  it('are not asked while the backup answers', async () => {
+    const { groq, last } = await withLast(allBusy(), [says('Hi.')], []);
+    expect((await groq.say('hi')).metadata.model).toBe('@cf/one');
+    expect(last.requests).toEqual([]);
+  });
+
+  it('work without a backup, with the models from the settings', async () => {
+    const { groq, last } = await withLast(allBusy(), null, [says('Hi.')], { OPENROUTER_MODELS: ['a/one'] });
+    expect((await groq.say('hi')).words).toBe('Hi.');
+    expect(last.requests[0].model).toBe('a/one');
+  });
+
+  it('are off when only one model may answer, as in an eval run', async () => {
+    const { groq, last } = await withLast([busy(1), says('Hi.')], null, [], { LLM_RESERVE_MODELS: [] });
+    expect((await groq.say('hi')).metadata.model).toBe('openai/gpt-oss-120b');
+    expect(last.requests).toEqual([]);
+  });
+});
+
 it.each([
   ['none', '300', [], 300],
   ['a/one, b/two', '', ['a/one', 'b/two'], undefined],
@@ -397,4 +463,13 @@ it.each([
   vi.unstubAllEnvs();
   expect(env.LLM_RESERVE_MODELS).toEqual(list);
   expect(env.LLM_LONGEST_WAIT_S).toBe(seconds);
+});
+
+it('reads the models at OpenRouter as a list', async () => {
+  vi.stubEnv('DATABASE_URL', 'postgres://not-used');
+  vi.stubEnv('OPENROUTER_MODELS', 'a/one, b/two');
+  vi.resetModules();
+  const { env } = await import('../src/server/env');
+  vi.unstubAllEnvs();
+  expect(env.OPENROUTER_MODELS).toEqual(['a/one', 'b/two']);
 });

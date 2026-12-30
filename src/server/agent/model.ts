@@ -17,6 +17,11 @@ export interface ModelSettings {
   LLM_BACKUP_BASE_URL?: string | undefined;
   LLM_BACKUP_API_KEY?: string | undefined;
   LLM_BACKUP_MODEL?: string | undefined;
+  /** The last models, at OpenRouter, asked in this order when the backup is busy as well. Off without the key. */
+  OPENROUTER_API_KEY?: string | undefined;
+  OPENROUTER_MODELS?: string[] | undefined;
+  /** Only for tests, which put a stand-in there. */
+  OPENROUTER_BASE_URL?: string | undefined;
 }
 
 /** Makes the model for one reply. `onWait` hears about time spent waiting for a rate limit. */
@@ -32,6 +37,11 @@ export type Part = Reply['stream'] extends ReadableStream<infer P> ? P : never;
 /** On Groq, each model has limits of its own, so these add to what one free key can do. */
 const GROQ_RESERVE_MODELS = ['openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 const LONGEST_WAIT_S = 45;
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1';
+/** Genie's main model, at less than $0.002 an order. */
+const OPENROUTER_MODELS = ['openai/gpt-oss-120b'];
+/** Many companies answer there. Only those that keep nothing may see a visitor's address and allergies. */
+const KEEPS_NOTHING = { provider: { zdr: true } };
 
 /**
  * One model at one provider. All replies share it, so that a model whose day is used up is not asked again
@@ -53,14 +63,14 @@ export function modelFactory(settings: ModelSettings): ModelFactory | null {
   if (!main) return null;
   const reserve = LLM_RESERVE_MODELS ?? (LLM_PROVIDER === 'groq' ? GROQ_RESERVE_MODELS : []);
   // Without a reserve, for example in an eval run, only the one model may answer.
-  const backup = LLM_RESERVE_MODELS?.length === 0 ? undefined : backupModel(settings);
+  const backups = LLM_RESERVE_MODELS?.length === 0 ? [] : [backupModel(settings), ...lastModels(settings)];
   const choices: Choice[] = [...new Set([LLM_MODEL, ...reserve])].map((name) => ({
     model: main(name),
     isBackup: false,
     askAt: 0,
     freeAt: 0,
   }));
-  if (backup) choices.push({ model: backup, isBackup: true, askAt: 0, freeAt: 0 });
+  for (const model of backups) if (model) choices.push({ model, isBackup: true, askAt: 0, freeAt: 0 });
   return (onWait) => firstFree(choices, LLM_LONGEST_WAIT_S, onWait);
 }
 
@@ -83,15 +93,22 @@ function backupModel(settings: ModelSettings): Model | undefined {
   return undefined;
 }
 
-/** Any provider that understands OpenAI's format. */
-function compatible(baseURL: string, apiKey: string | undefined): (name: string) => Model {
-  return createOpenAICompatible({
+/** After the backup, so that they are asked only when everything else is busy. */
+function lastModels(settings: ModelSettings): Model[] {
+  const { OPENROUTER_API_KEY: key, OPENROUTER_MODELS: names, OPENROUTER_BASE_URL: url } = settings;
+  return key ? (names ?? OPENROUTER_MODELS).map(compatible(url ?? OPENROUTER_URL, key, KEEPS_NOTHING)) : [];
+}
+
+/** Any provider that understands OpenAI's format. `extra` goes into every request. */
+function compatible(baseURL: string, apiKey: string | undefined, extra: object = {}): (name: string) => Model {
+  const provider = createOpenAICompatible({
     name: 'compatible',
     baseURL,
     ...(apiKey && { apiKey }),
     includeUsage: true,
-    transformRequestBody: inPlainForm,
+    transformRequestBody: (body) => ({ ...inPlainForm(body), ...extra }),
   });
+  return (name) => provider(name);
 }
 
 /**
